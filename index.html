@@ -14,20 +14,26 @@ main{max-width:700px;margin:auto;padding:16px}
 nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 button{background:white;color:#344b85;border:0;border-radius:14px;padding:14px;font-size:15px;cursor:pointer}
 button:active{background:#dbeafe}
+button:disabled{opacity:.5}
 section{background:white;border-radius:20px;padding:20px;margin-top:18px}
 input,textarea,select{width:100%;padding:12px;margin:8px 0;border:1px solid #ccd5ed;border-radius:10px;font:inherit}
 textarea{min-height:150px}
 .action{background:#526bc4;color:white;margin:8px 0}
 .item{background:#eef2ff;padding:14px;margin:10px 0;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 small{color:#64748b}
+.photo{width:100%;max-height:500px;object-fit:contain;border-radius:12px;margin-top:10px}
+.photoButton{display:block;background:#dce4ff;padding:15px;border-radius:12px;text-align:center;margin:10px 0;cursor:pointer}
+.hidden{display:none}
 </style>
 </head>
 <body>
+
 <header>
 <div class="star">⭐</div>
 <h1>Sislay</h1>
 <p>Apprends à ton rythme 💙</p>
 </header>
+
 <main>
 <nav>
 <button onclick="show('home')">🏠 Accueil</button>
@@ -41,20 +47,29 @@ small{color:#64748b}
 </nav>
 <section id="page"></section>
 </main>
+
 <script>
 const page=document.getElementById('page');
+
 function load(key,fallback){
-try{return JSON.parse(localStorage.getItem('sislay2_'+key))??fallback}
-catch{return fallback}
+try{
+return JSON.parse(localStorage.getItem('sislay2_'+key))??fallback;
+}catch{return fallback}
 }
+
 function save(key,value){
 localStorage.setItem('sislay2_'+key,JSON.stringify(value));
 }
+
 let subjects=load('subjects',['Mathématiques','Français','Histoire-Géographie','Anglais','SVT','Physique-Chimie']);
 let lessons=load('lessons',[]);
 let exams=load('exams',[]);
 let name=load('name','');
+let pendingPhotos=[];
+let currentTab='home';
+
 function el(id){return document.getElementById(id)}
+
 function list(id,items){
 const box=el(id);
 items.forEach(text=>{
@@ -64,78 +79,297 @@ div.textContent=text;
 box.appendChild(div);
 });
 }
+
 function show(tab){
+currentTab=tab;
+
 if(tab==='home'){
 page.innerHTML='<h2>Bienvenue dans Sislay ! 💙</h2><p id="welcome"></p><h3>Prochains contrôles</h3><div id="upcoming"></div>';
 el('welcome').textContent=name?'Prête à réviser, '+name+' ?':'Prête à réviser aujourd’hui ?';
 list('upcoming',exams.slice().sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>e.date>=new Date().toLocaleDateString('sv-SE')).map(e=>e.date+' — '+e.title));
 }
+
 if(tab==='subjects'){
 page.innerHTML='<h2>Mes matières</h2><input id="subject" placeholder="Nouvelle matière"><button class="action" onclick="addSubject()">Ajouter</button><div id="items"></div>';
 list('items',subjects);
 }
+
 if(tab==='lessons'){
-page.innerHTML='<h2>Mes leçons</h2><select id="subject"></select><input id="title" placeholder="Titre du chapitre"><textarea id="content" placeholder="Écris ou colle ton cours ici"></textarea><label>Importer un cours au format texte</label><input type="file" accept=".txt,text/plain" onchange="importText(this)"><button class="action" onclick="addLesson()">Enregistrer la leçon</button><h3>Leçons enregistrées</h3><div id="items"></div>';
+pendingPhotos=[];
+
+page.innerHTML=`
+<h2>Mes leçons 📚</h2>
+
+<select id="subject"></select>
+
+<input id="title" placeholder="Titre du chapitre">
+
+<textarea id="content" placeholder="Écris ou colle ton cours ici"></textarea>
+
+<h3>📸 Ajouter des photos de cours</h3>
+
+<label class="photoButton" for="camera">
+📷 Prendre une photo
+</label>
+
+<input class="hidden" id="camera" type="file"
+accept="image/*" capture="environment"
+onchange="addPhotos(this)">
+
+<label class="photoButton" for="gallery">
+🖼️ Choisir dans ma galerie
+</label>
+
+<input class="hidden" id="gallery" type="file"
+accept="image/*" multiple
+onchange="addPhotos(this)">
+
+<div id="preview"></div>
+
+<label>Importer un fichier texte</label>
+
+<input type="file" accept=".txt,text/plain"
+onchange="importText(this)">
+
+<button id="saveLesson" class="action"
+onclick="addLesson()">Enregistrer la leçon</button>
+
+<h3>Leçons enregistrées</h3>
+
+<div id="items"></div>
+`;
+
 subjects.forEach(s=>el('subject').add(new Option(s,s)));
-list('items',lessons.map(l=>l.subject+' — '+l.title+'\n\n'+l.content));
+renderLessons();
 }
+
 if(tab==='practice'){
-page.innerHTML='<h2>Entraînement 🎯</h2><p>Les quiz automatiques seront disponibles après la connexion de l’IA.</p><p>En attendant, relis tes leçons enregistrées.</p><button class="action" onclick="show(\'lessons\')">Mes leçons</button>';
+page.innerHTML='<h2>Entraînement 🎯</h2><p>Les quiz automatiques seront ajoutés prochainement.</p><button class="action" onclick="show(\'lessons\')">Mes leçons</button>';
 }
+
 if(tab==='planning'){
-page.innerHTML='<h2>Mon planning</h2><input id="exam" placeholder="Matière et chapitre du contrôle"><input id="date" type="date"><button class="action" onclick="addExam()">Ajouter le contrôle</button><div id="items"></div>';
+page.innerHTML='<h2>Mon planning 📅</h2><input id="exam" placeholder="Matière et chapitre du contrôle"><input id="date" type="date"><button class="action" onclick="addExam()">Ajouter le contrôle</button><div id="items"></div>';
 list('items',exams.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>e.date+' — '+e.title));
 }
+
 if(tab==='progress'){
-page.innerHTML='<h2>Ma progression</h2><div id="items"></div>';
-list('items',[subjects.length+' matières',lessons.length+' leçons enregistrées',exams.length+' contrôles ajoutés']);
+page.innerHTML='<h2>Ma progression 📊</h2><div id="items"></div>';
+let count=lessons.reduce((n,l)=>n+(l.photos||[]).length,0);
+list('items',[subjects.length+' matières',lessons.length+' leçons enregistrées',exams.length+' contrôles ajoutés',count+' photos de cours']);
 }
+
 if(tab==='ai'){
-page.innerHTML='<h2>Assistant IA ✨</h2><p>L’intelligence artificielle n’est pas encore connectée.</p>';
+page.innerHTML='<h2>Assistant IA ✨</h2><p>L’intelligence artificielle n’est pas encore connectée.</p><p>Prochainement : reconnaissance des cours, résumés, quiz et corrections.</p>';
 }
+
 if(tab==='profile'){
 page.innerHTML='<h2>Mon profil</h2><input id="name" placeholder="Ton prénom"><button class="action" onclick="saveProfile()">Enregistrer</button><p>Choisis ta couleur</p><input type="color" id="color" onchange="setColor(this.value)">';
 el('name').value=name;
 el('color').value=load('color','#eef2ff');
 }
 }
+
 function addSubject(){
 const s=el('subject').value.trim();
 if(s&&!subjects.includes(s)){
-subjects.push(s);save('subjects',subjects);
+subjects.push(s);
+save('subjects',subjects);
 }
 show('subjects');
 }
+
 async function importText(input){
-if(input.files[0])el('content').value=await input.files[0].text();
+if(input.files[0]){
+const field=el('content');
+const content=await input.files[0].text();
+if(field.isConnected)field.value=content;
 }
+}
+
+function compressPhoto(file){
+return new Promise((resolve,reject)=>{
+const url=URL.createObjectURL(file);
+const img=new Image();
+
+img.onload=()=>{
+try{
+const canvas=document.createElement('canvas');
+const ratio=Math.min(1,1400/Math.max(img.width,img.height));
+canvas.width=Math.max(1,Math.round(img.width*ratio));
+canvas.height=Math.max(1,Math.round(img.height*ratio));
+const ctx=canvas.getContext('2d');
+ctx.fillStyle='white';
+ctx.fillRect(0,0,canvas.width,canvas.height);
+ctx.drawImage(img,0,0,canvas.width,canvas.height);
+resolve(canvas.toDataURL('image/jpeg',0.8));
+}catch(e){reject(e)}
+finally{URL.revokeObjectURL(url)}
+};
+
+img.onerror=()=>{
+URL.revokeObjectURL(url);
+reject(new Error('Image illisible'));
+};
+
+img.src=url;
+});
+}
+
+async function addPhotos(input){
+const files=Array.from(input.files);
+const draft=pendingPhotos;
+const button=el('saveLesson');
+
+button.disabled=true;
+el('camera').disabled=true;
+el('gallery').disabled=true;
+
+try{
+for(const file of files){
+if(!file.type.startsWith('image/'))continue;
+const photo=await compressPhoto(file);
+if(currentTab!=='lessons'||draft!==pendingPhotos)return;
+draft.push(photo);
+}
+}catch(e){
+alert('Une photo n’a pas pu être importée.');
+}finally{
+if(currentTab==='lessons'&&draft===pendingPhotos){
+renderPreview();
+button.disabled=false;
+el('camera').disabled=false;
+el('gallery').disabled=false;
+input.value='';
+}
+}
+}
+
+function renderPreview(){
+const box=el('preview');
+box.replaceChildren();
+
+pendingPhotos.forEach((photo,i)=>{
+const img=document.createElement('img');
+img.src=photo;
+img.alt='Photo de cours '+(i+1);
+img.className='photo';
+box.appendChild(img);
+
+const btn=document.createElement('button');
+btn.textContent='❌ Retirer cette photo';
+btn.onclick=()=>{
+pendingPhotos.splice(i,1);
+renderPreview();
+};
+box.appendChild(btn);
+});
+}
+
 function addLesson(){
 const title=el('title').value.trim();
 const content=el('content').value.trim();
-if(!title||!content){alert('Ajoute un titre et un cours.');return}
-lessons.push({subject:el('subject').value,title,content});
-save('lessons',lessons);
-show('lessons');
+
+if(!title||(!content&&!pendingPhotos.length)){
+alert('Ajoute un titre et du texte ou une photo.');
+return;
 }
+
+const lesson={
+subject:el('subject').value,
+title,
+content,
+photos:[...pendingPhotos]
+};
+
+const updated=[...lessons,lesson];
+
+try{
+save('lessons',updated);
+lessons=updated;
+alert('Leçon enregistrée ! 💙');
+show('lessons');
+}catch(e){
+alert('Stockage insuffisant. Essaie avec moins de photos.');
+}
+}
+
+function renderLessons(){
+const box=el('items');
+box.replaceChildren();
+
+if(!lessons.length){
+box.textContent='Aucune leçon enregistrée.';
+}
+
+lessons.forEach((lesson,index)=>{
+const div=document.createElement('div');
+div.className='item';
+
+const title=document.createElement('h3');
+title.textContent=lesson.subject+' — '+lesson.title;
+div.appendChild(title);
+
+const text=document.createElement('p');
+text.textContent=lesson.content||'';
+div.appendChild(text);
+
+(lesson.photos||[]).forEach(photo=>{
+const img=document.createElement('img');
+img.src=photo;
+img.alt='Photo du cours';
+img.className='photo';
+div.appendChild(img);
+});
+
+const btn=document.createElement('button');
+btn.textContent='🗑️ Supprimer la leçon';
+
+btn.onclick=()=>{
+if(confirm('Supprimer définitivement cette leçon ?')){
+const updated=lessons.filter((_,i)=>i!==index);
+try{
+save('lessons',updated);
+lessons=updated;
+renderLessons();
+}catch(e){
+alert('La suppression a échoué.');
+}
+}
+};
+
+div.appendChild(btn);
+box.appendChild(div);
+});
+}
+
 function addExam(){
 const title=el('exam').value.trim();
 const date=el('date').value;
-if(!title||!date){alert('Indique le contrôle et sa date.');return}
+
+if(!title||!date){
+alert('Indique le contrôle et sa date.');
+return;
+}
+
 exams.push({title,date});
 save('exams',exams);
 show('planning');
 }
+
 function saveProfile(){
 name=el('name').value.trim();
 save('name',name);
 show('home');
 }
+
 function setColor(color){
 document.body.style.background=color;
 save('color',color);
 }
+
 setColor(load('color','#eef2ff'));
 show('home');
 </script>
+
 </body>
 </html>
