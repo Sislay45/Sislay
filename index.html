@@ -6,71 +6,136 @@
 <title>Sislay</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#eef2ff;color:#28365d}
-header{background:#dce4ff;padding:24px;text-align:center}
-h1{margin:8px;font-size:32px}
-main{max-width:700px;margin:auto;padding:20px}
-nav{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-button{background:white;color:#344b85;border:0;border-radius:16px;padding:18px;font-size:16px;cursor:pointer;box-shadow:0 3px 10px #26365d12}
+body{margin:0;font-family:Arial,sans-serif;background:#eef2ff;color:#26345b}
+header{text-align:center;background:#dce4ff;padding:25px}
+.star{font-size:48px}
+h1{margin:8px}
+main{max-width:700px;margin:auto;padding:16px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{background:white;color:#344b85;border:0;border-radius:14px;padding:14px;font-size:15px;cursor:pointer}
 button:active{background:#dbeafe}
-section{background:white;border-radius:20px;padding:20px;margin-top:20px}
-textarea,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;margin:8px 0}
-textarea{min-height:160px}
+section{background:white;border-radius:20px;padding:20px;margin-top:18px}
+input,textarea,select{width:100%;padding:12px;margin:8px 0;border:1px solid #ccd5ed;border-radius:10px;font:inherit}
+textarea{min-height:150px}
+.action{background:#526bc4;color:white;margin:8px 0}
+.item{background:#eef2ff;padding:14px;margin:10px 0;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 small{color:#64748b}
 </style>
 </head>
 <body>
 <header>
-<div style="font-size:48px">⭐</div>
+<div class="star">⭐</div>
 <h1>Sislay</h1>
 <p>Apprends à ton rythme 💙</p>
 </header>
 <main>
 <nav>
-<button onclick="ouvrir('accueil')">🏠 Accueil</button>
-<button onclick="ouvrir('matieres')">📚 Matières</button>
-<button onclick="ouvrir('lecons')">📝 Mes leçons</button>
-<button onclick="ouvrir('quiz')">🎯 Entraînement</button>
-<button onclick="ouvrir('planning')">📅 Planning</button>
-<button onclick="ouvrir('progression')">📊 Progression</button>
-<button onclick="ouvrir('ia')">✨ Assistant IA</button>
-<button onclick="ouvrir('profil')">⚙️ Profil</button>
+<button onclick="show('home')">🏠 Accueil</button>
+<button onclick="show('subjects')">📚 Matières</button>
+<button onclick="show('lessons')">📝 Mes leçons</button>
+<button onclick="show('practice')">🎯 Entraînement</button>
+<button onclick="show('planning')">📅 Planning</button>
+<button onclick="show('progress')">📊 Progression</button>
+<button onclick="show('ai')">✨ Assistant IA</button>
+<button onclick="show('profile')">⚙️ Profil</button>
 </nav>
 <section id="page"></section>
 </main>
 <script>
 const page=document.getElementById('page');
-function ouvrir(n){
-const titres={
-accueil:'Bienvenue dans Sislay !',
-matieres:'Mes matières',
-lecons:'Mes leçons',
-quiz:'Entraînement',
-planning:'Planning de révision',
-progression:'Ma progression',
-ia:'Assistant IA',
-profil:'Mon profil'
-};
-page.innerHTML='';
-const h=document.createElement('h2');
-h.textContent=titres[n];
-page.append(h);
-if(n==='accueil'){
-page.append('Prête à réviser aujourd’hui ? Choisis une rubrique pour commencer.');
-}else if(n==='ia'||n==='quiz'||n==='progression'){
-page.append('Cette fonctionnalité sera intégrée dans une prochaine étape.');
-}else{
-const t=document.createElement('textarea');
-t.placeholder='Écris ici tes informations ou tes notes…';
-t.value=localStorage.getItem('sislay-'+n)||'';
-t.oninput=()=>localStorage.setItem('sislay-'+n,t.value);
-page.append(t);
-const s=document.createElement('small');
-s.textContent='Sauvegarde automatique sur cet appareil.';
-page.append(s);
+function load(key,fallback){
+try{return JSON.parse(localStorage.getItem('sislay2_'+key))??fallback}
+catch{return fallback}
+}
+function save(key,value){
+localStorage.setItem('sislay2_'+key,JSON.stringify(value));
+}
+let subjects=load('subjects',['Mathématiques','Français','Histoire-Géographie','Anglais','SVT','Physique-Chimie']);
+let lessons=load('lessons',[]);
+let exams=load('exams',[]);
+let name=load('name','');
+function el(id){return document.getElementById(id)}
+function list(id,items){
+const box=el(id);
+items.forEach(text=>{
+const div=document.createElement('div');
+div.className='item';
+div.textContent=text;
+box.appendChild(div);
+});
+}
+function show(tab){
+if(tab==='home'){
+page.innerHTML='<h2>Bienvenue dans Sislay ! 💙</h2><p id="welcome"></p><h3>Prochains contrôles</h3><div id="upcoming"></div>';
+el('welcome').textContent=name?'Prête à réviser, '+name+' ?':'Prête à réviser aujourd’hui ?';
+list('upcoming',exams.slice().sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>e.date>=new Date().toLocaleDateString('sv-SE')).map(e=>e.date+' — '+e.title));
+}
+if(tab==='subjects'){
+page.innerHTML='<h2>Mes matières</h2><input id="subject" placeholder="Nouvelle matière"><button class="action" onclick="addSubject()">Ajouter</button><div id="items"></div>';
+list('items',subjects);
+}
+if(tab==='lessons'){
+page.innerHTML='<h2>Mes leçons</h2><select id="subject"></select><input id="title" placeholder="Titre du chapitre"><textarea id="content" placeholder="Écris ou colle ton cours ici"></textarea><label>Importer un cours au format texte</label><input type="file" accept=".txt,text/plain" onchange="importText(this)"><button class="action" onclick="addLesson()">Enregistrer la leçon</button><h3>Leçons enregistrées</h3><div id="items"></div>';
+subjects.forEach(s=>el('subject').add(new Option(s,s)));
+list('items',lessons.map(l=>l.subject+' — '+l.title+'\n\n'+l.content));
+}
+if(tab==='practice'){
+page.innerHTML='<h2>Entraînement 🎯</h2><p>Les quiz automatiques seront disponibles après la connexion de l’IA.</p><p>En attendant, relis tes leçons enregistrées.</p><button class="action" onclick="show(\'lessons\')">Mes leçons</button>';
+}
+if(tab==='planning'){
+page.innerHTML='<h2>Mon planning</h2><input id="exam" placeholder="Matière et chapitre du contrôle"><input id="date" type="date"><button class="action" onclick="addExam()">Ajouter le contrôle</button><div id="items"></div>';
+list('items',exams.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>e.date+' — '+e.title));
+}
+if(tab==='progress'){
+page.innerHTML='<h2>Ma progression</h2><div id="items"></div>';
+list('items',[subjects.length+' matières',lessons.length+' leçons enregistrées',exams.length+' contrôles ajoutés']);
+}
+if(tab==='ai'){
+page.innerHTML='<h2>Assistant IA ✨</h2><p>L’intelligence artificielle n’est pas encore connectée.</p>';
+}
+if(tab==='profile'){
+page.innerHTML='<h2>Mon profil</h2><input id="name" placeholder="Ton prénom"><button class="action" onclick="saveProfile()">Enregistrer</button><p>Choisis ta couleur</p><input type="color" id="color" onchange="setColor(this.value)">';
+el('name').value=name;
+el('color').value=load('color','#eef2ff');
 }
 }
-ouvrir('accueil');
+function addSubject(){
+const s=el('subject').value.trim();
+if(s&&!subjects.includes(s)){
+subjects.push(s);save('subjects',subjects);
+}
+show('subjects');
+}
+async function importText(input){
+if(input.files[0])el('content').value=await input.files[0].text();
+}
+function addLesson(){
+const title=el('title').value.trim();
+const content=el('content').value.trim();
+if(!title||!content){alert('Ajoute un titre et un cours.');return}
+lessons.push({subject:el('subject').value,title,content});
+save('lessons',lessons);
+show('lessons');
+}
+function addExam(){
+const title=el('exam').value.trim();
+const date=el('date').value;
+if(!title||!date){alert('Indique le contrôle et sa date.');return}
+exams.push({title,date});
+save('exams',exams);
+show('planning');
+}
+function saveProfile(){
+name=el('name').value.trim();
+save('name',name);
+show('home');
+}
+function setColor(color){
+document.body.style.background=color;
+save('color',color);
+}
+setColor(load('color','#eef2ff'));
+show('home');
 </script>
 </body>
 </html>
