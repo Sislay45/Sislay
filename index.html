@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sislay</title>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#eef2ff;color:#28365d}
@@ -13,14 +13,20 @@ h1{margin:8px}
 main{max-width:800px;margin:auto;padding:16px}
 nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 button{border:0;border-radius:14px;padding:14px;background:white;color:#344b85;font-size:15px;cursor:pointer}
+button:disabled{opacity:.5}
 section{background:white;border-radius:20px;padding:20px;margin-top:18px}
 input,textarea,select{width:100%;padding:12px;margin:8px 0;border:1px solid #ccd5ed;border-radius:10px;font:inherit}
-textarea{min-height:180px}
+textarea{min-height:200px}
 .action{background:#526bc4;color:white;margin:5px 0}
 .item{background:#eef2ff;padding:14px;margin:10px 0;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
-img{max-width:100%;max-height:350px;border-radius:12px;margin:8px 0}
+img{max-width:100%;max-height:450px;border-radius:12px;margin:8px 0}
 small{color:#64748b}
 progress{width:100%}
+.good{background:#dcfce7;color:#166534;padding:14px;border-radius:12px}
+.bad{background:#fee2e2;color:#991b1b;padding:14px;border-radius:12px}
+.quizOption{display:block;width:100%;text-align:left;background:#eef2ff;margin:8px 0}
+.ocr{background:#895bc4;color:white;margin:8px 0}
+.score{font-size:32px;font-weight:bold;text-align:center}
 </style>
 </head>
 <body>
@@ -28,7 +34,7 @@ progress{width:100%}
 <div style="font-size:48px">⭐</div>
 <h1>Sislay</h1>
 <p>Apprends à ton rythme 💙</p>
-<small>Version 4</small>
+<small>Version 5</small>
 </header>
 <main>
 <nav>
@@ -44,30 +50,46 @@ progress{width:100%}
 <section id="page"></section>
 </main>
 <script>
-const page=document.getElementById('page');
 const el=id=>document.getElementById(id);
+const page=el('page');
+
 function load(key,fallback){
-try{return JSON.parse(localStorage.getItem('sislay2_'+key))??fallback}
-catch{return fallback}
+try{
+return JSON.parse(localStorage.getItem('sislay2_'+key))??fallback;
+}catch{return fallback}
 }
+
 function save(key,value){
 try{
 localStorage.setItem('sislay2_'+key,JSON.stringify(value));
 return true;
 }catch{
-alert('Stockage insuffisant. Supprime quelques documents ou utilise des photos plus petites.');
+alert('Stockage insuffisant. Essaie avec moins de photos.');
 return false;
 }
 }
-let subjects=load('subjects',[]);
-const defaults=['Français','Mathématiques','Histoire-Géographie','Anglais','Anglais AMC','Physique-Chimie','Histoire des arts','Enseignement scientifique','SVT','Langue vivante B','EMC','EPS'];
-subjects=[...new Set([...subjects,...defaults])];
+
+const defaults=[
+'Français','Mathématiques','Histoire-Géographie',
+'Anglais','Anglais AMC','Physique-Chimie',
+'Histoire des arts','Enseignement scientifique',
+'SVT','Langue vivante B','EMC','EPS'
+];
+
+let subjects=[...new Set([...load('subjects',[]),...defaults])];
 let lessons=load('lessons',[]);
 let exams=load('exams',[]);
+let results=load('results',[]);
 let name=load('name','');
 let photos=[];
+let editing=-1;
 let busy=false;
-let currentTab='';
+let quiz=[];
+let questionIndex=0;
+let score=0;
+let quizTitle='';
+let answered=false;
+
 function list(id,items){
 items.forEach(text=>{
 const d=document.createElement('div');
@@ -76,85 +98,202 @@ d.textContent=text;
 el(id).appendChild(d);
 });
 }
+
 function show(tab){
-if(busy){alert('Attends la fin de la reconnaissance du texte.');return}
-currentTab=tab;
-if(tab==='home'){
-page.innerHTML='<h2>Bienvenue dans Sislay 💙</h2><p id="welcome"></p><h3>Prochains contrôles</h3><div id="items"></div><button class="action" onclick="show(\'lessons\')">📸 Importer un cours</button>';
-el('welcome').textContent=name?'Prête à réviser, '+name+' ?':'Prête à réviser ?';
-list('items',exams.filter(e=>e.date>=new Date().toLocaleDateString('sv-SE')).sort((a,b)=>a.date.localeCompare(b.date)).map(e=>e.date+' — '+e.title));
+if(busy){
+alert('Attends la fin du traitement.');
+return;
 }
+
+if(tab==='home'){
+page.innerHTML=`
+<h2>Bienvenue dans Sislay 💙</h2>
+<p id="welcome"></p>
+<h3>Prochains contrôles</h3>
+<div id="items"></div>
+<button class="action" onclick="show('lessons')">📸 Importer un cours</button>
+<button class="action" onclick="show('practice')">🎯 Réviser mes cours</button>`;
+el('welcome').textContent=name?
+'Prête à réviser, '+name+' ?':'Prête à réviser ?';
+list('items',exams.filter(e=>
+e.date>=new Date().toLocaleDateString('sv-SE'))
+.sort((a,b)=>a.date.localeCompare(b.date))
+.map(e=>e.date+' — '+e.title));
+}
+
 if(tab==='subjects'){
-page.innerHTML='<h2>Mes matières</h2><input id="subject" placeholder="Nouvelle matière"><button class="action" onclick="addSubject()">Ajouter</button><div id="items"></div>';
+page.innerHTML=`
+<h2>Mes matières</h2>
+<input id="subject" placeholder="Nouvelle matière">
+<button class="action" onclick="addSubject()">Ajouter</button>
+<div id="items"></div>`;
 list('items',subjects);
 }
+
 if(tab==='lessons'){
 photos=[];
+editing=-1;
 page.innerHTML=`
 <h2>Mes leçons 📚</h2>
 <select id="subject"></select>
 <input id="title" placeholder="Titre du chapitre">
-<h3>Ajouter des photos de cours</h3>
-<button class="action" onclick="el('camera').click()">📸 Prendre une photo</button>
-<button class="action" onclick="el('gallery').click()">🖼️ Choisir dans ma galerie</button>
-<input hidden id="camera" type="file" accept="image/*" capture="environment" onchange="addPhotos(this)">
-<input hidden id="gallery" type="file" accept="image/*" multiple onchange="addPhotos(this)">
+<h3>📸 Ajouter des photos de cours</h3>
+<button class="action" onclick="el('camera').click()">
+📷 Prendre une photo
+</button>
+<button class="action" onclick="el('gallery').click()">
+🖼️ Choisir dans ma galerie
+</button>
+<input hidden id="camera" type="file"
+accept="image/*" capture="environment"
+onchange="addPhotos(this)">
+<input hidden id="gallery" type="file"
+accept="image/*" multiple
+onchange="addPhotos(this)">
 <div id="preview"></div>
-<button class="action" onclick="recognize()">✨ Extraire le texte des photos</button>
+<label>
+Mode de reconnaissance
+<select id="ocrMode">
+<option value="enhanced">Contraste amélioré</option>
+<option value="original">Photo originale</option>
+</select>
+</label>
+<button class="ocr" onclick="recognize()">
+✨ Extraire le texte des photos
+</button>
 <p id="status"></p>
 <progress id="progressbar" value="0" max="100"></progress>
-<textarea id="content" placeholder="Écris, colle ou extrais ton cours ici"></textarea>
+<textarea id="content"
+placeholder="Écris, colle ou extrais ton cours ici"></textarea>
 <label>Importer un fichier texte</label>
-<input type="file" accept=".txt,text/plain" onchange="importText(this)">
-<button class="action" onclick="addLesson()">Enregistrer la leçon</button>
+<input type="file" accept=".txt,text/plain"
+onchange="importText(this)">
+<button class="action" id="saveButton" onclick="addLesson()">
+Enregistrer la leçon
+</button>
+<button onclick="show('lessons')">Nouvelle leçon</button>
 <h3>Leçons enregistrées</h3>
 <div id="items"></div>`;
-subjects.forEach(s=>el('subject').add(new Option(s,s)));
+subjects.forEach(s=>
+el('subject').add(new Option(s,s)));
 renderLessons();
 }
+
 if(tab==='practice'){
-page.innerHTML='<h2>Entraînement 🎯</h2><p>Les quiz et exercices automatiques seront ajoutés dans la prochaine version.</p>';
+page.innerHTML=`
+<h2>Entraînement 🎯</h2>
+<p>Choisis une leçon pour créer un quiz.</p>
+<select id="quizLesson"></select>
+<label>Nombre de questions</label>
+<select id="quizCount">
+<option value="5">5 questions</option>
+<option value="10">10 questions</option>
+<option value="15">15 questions</option>
+</select>
+<button class="action" onclick="startQuiz()">🚀 Commencer le quiz</button>
+<p><small>Les questions sont générées à partir des phrases de ton cours.</small></p>`;
+let available=0;
+lessons.forEach((l,i)=>{
+if((l.content||'').trim()){
+el('quizLesson').add(new Option(l.subject+' — '+l.title,i));
+available++;
 }
+});
+if(!available){
+el('quizLesson').add(new Option('Aucune leçon avec du texte',''));
+}
+}
+
 if(tab==='planning'){
-page.innerHTML='<h2>Mon planning</h2><input id="exam" placeholder="Matière et chapitre"><input id="date" type="date"><button class="action" onclick="addExam()">Ajouter le contrôle</button><div id="items"></div>';
-list('items',exams.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>e.date+' — '+e.title));
+page.innerHTML=`
+<h2>Mon planning 📅</h2>
+<input id="exam" placeholder="Matière et chapitre">
+<input id="date" type="date">
+<button class="action" onclick="addExam()">Ajouter le contrôle</button>
+<div id="items"></div>`;
+list('items',exams.slice()
+.sort((a,b)=>a.date.localeCompare(b.date))
+.map(e=>e.date+' — '+e.title));
 }
+
 if(tab==='progress'){
-page.innerHTML='<h2>Ma progression</h2><div id="items"></div>';
-list('items',[subjects.length+' matières',lessons.length+' leçons',exams.length+' contrôles']);
+page.innerHTML=`
+<h2>Ma progression 📊</h2>
+<div id="items"></div>
+<h3>Historique des quiz</h3>
+<div id="history"></div>`;
+let total=results.reduce((s,r)=>s+r.total,0);
+let correct=results.reduce((s,r)=>s+r.score,0);
+list('items',[
+subjects.length+' matières',
+lessons.length+' leçons',
+exams.length+' contrôles',
+results.length+' quiz terminés',
+total?'Réussite moyenne : '+Math.round(correct/total*100)+' %':'Aucun score pour le moment'
+]);
+list('history',results.slice().reverse().map(r=>
+r.date+' — '+r.title+' : '+r.score+'/'+r.total));
 }
+
 if(tab==='ai'){
-page.innerHTML='<h2>Assistant IA ✨</h2><p>Assistant conversationnel pas encore connecté.</p><p>La reconnaissance des photos est disponible dans Mes leçons.</p>';
+page.innerHTML=`
+<h2>Assistant IA ✨</h2>
+<p>📸 Transforme tes photos en texte.</p>
+<p>🎯 Génère des quiz à partir de tes leçons.</p>
+<button class="action" onclick="show('lessons')">Importer un cours</button>
+<button class="action" onclick="show('practice')">Créer un quiz</button>
+<p><small>Assistant conversationnel non connecté pour le moment.</small></p>`;
 }
+
 if(tab==='profile'){
-page.innerHTML='<h2>Mon profil</h2><input id="name" placeholder="Ton prénom"><button class="action" onclick="saveProfile()">Enregistrer</button><p>Personnaliser les couleurs</p><input type="color" id="color" onchange="setColor(this.value)">';
+page.innerHTML=`
+<h2>Mon profil</h2>
+<input id="name" placeholder="Ton prénom">
+<button class="action" onclick="saveProfile()">Enregistrer</button>
+<p>Personnaliser les couleurs</p>
+<input type="color" id="color" onchange="setColor(this.value)">`;
 el('name').value=name;
 el('color').value=load('color','#eef2ff');
 }
 }
+
 function addSubject(){
 const s=el('subject').value.trim();
 if(s&&!subjects.includes(s)){
-subjects.push(s);
-save('subjects',subjects);
+const next=[...subjects,s];
+if(save('subjects',next))subjects=next;
 }
 show('subjects');
 }
+
 async function importText(input){
-if(input.files[0])el('content').value=await input.files[0].text();
+if(busy||!input.files[0])return;
+const field=el('content');
+try{
+const text=await input.files[0].text();
+if(field.isConnected)field.value=text;
+}catch{
+alert('Impossible de lire ce fichier.');
 }
+}
+
 function readPhoto(file){
 return new Promise((resolve,reject)=>{
 const url=URL.createObjectURL(file);
 const img=new Image();
 img.onload=()=>{
-const scale=Math.min(1,1800/Math.max(img.width,img.height));
+try{
+const scale=Math.min(1,2400/Math.max(img.width,img.height));
 const canvas=document.createElement('canvas');
-canvas.width=Math.round(img.width*scale);
-canvas.height=Math.round(img.height*scale);
-canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-URL.revokeObjectURL(url);
-resolve(canvas.toDataURL('image/jpeg',0.85));
+canvas.width=Math.max(1,Math.round(img.width*scale));
+canvas.height=Math.max(1,Math.round(img.height*scale));
+const ctx=canvas.getContext('2d');
+ctx.fillStyle='white';
+ctx.fillRect(0,0,canvas.width,canvas.height);
+ctx.drawImage(img,0,0,canvas.width,canvas.height);
+resolve(canvas.toDataURL('image/jpeg',0.92));
+}catch(e){reject(e)}
+finally{URL.revokeObjectURL(url)}
 };
 img.onerror=()=>{
 URL.revokeObjectURL(url);
@@ -163,25 +302,78 @@ reject(new Error('Image illisible'));
 img.src=url;
 });
 }
+
+function improvePhoto(src){
+return new Promise((resolve,reject)=>{
+const img=new Image();
+img.onload=()=>{
+try{
+const canvas=document.createElement('canvas');
+canvas.width=img.width;
+canvas.height=img.height;
+const ctx=canvas.getContext('2d');
+ctx.drawImage(img,0,0);
+const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+const p=data.data;
+const hist=new Array(256).fill(0);
+for(let i=0;i<p.length;i+=4){
+const gray=Math.round(
+p[i]*0.299+p[i+1]*0.587+p[i+2]*0.114
+);
+p[i]=p[i+1]=p[i+2]=gray;
+hist[gray]++;
+}
+const count=p.length/4;
+let low=0,high=255,sum=0;
+while(low<255&&sum+hist[low]<count*0.02){
+sum+=hist[low++];
+}
+sum=0;
+while(high>0&&sum+hist[high]<count*0.02){
+sum+=hist[high--];
+}
+const range=high-low;
+if(range>25){
+for(let i=0;i<p.length;i+=4){
+const gray=Math.max(0,Math.min(255,
+Math.round((p[i]-low)*255/range)));
+p[i]=p[i+1]=p[i+2]=gray;
+}
+}
+ctx.putImageData(data,0,0);
+resolve(canvas.toDataURL('image/png'));
+}catch(e){reject(e)}
+};
+img.onerror=reject;
+img.src=src;
+});
+}
+
 async function addPhotos(input){
 if(busy)return;
 busy=true;
 try{
-for(const file of input.files){
+for(const file of Array.from(input.files)){
 photos.push(await readPhoto(file));
 }
+}catch{
+alert('Impossible de lire une des photos.');
+}finally{
 renderPhotos();
-}catch(e){alert('Impossible de lire cette image.')}
-finally{busy=false;input.value='';}
+busy=false;
+input.value='';
 }
+}
+
 function renderPhotos(){
-el('preview').innerHTML='';
+el('preview').replaceChildren();
 photos.forEach((src,i)=>{
 const img=document.createElement('img');
 img.src=src;
+img.alt='Photo de cours';
 el('preview').append(img);
 const b=document.createElement('button');
-b.textContent='Retirer la photo';
+b.textContent='❌ Retirer la photo';
 b.onclick=()=>{
 if(busy)return;
 photos.splice(i,1);
@@ -190,41 +382,75 @@ renderPhotos();
 el('preview').append(b);
 });
 }
+
 async function recognize(){
 if(busy)return;
 if(!photos.length){
 alert('Ajoute une photo de ton cours.');
 return;
 }
+if(typeof Tesseract==='undefined'){
+alert('Vérifie ta connexion Internet.');
+return;
+}
 busy=true;
 let worker;
+let extracted=[];
+let index=0;
+const mode=el('ocrMode').value;
 try{
-el('status').textContent='Chargement de la reconnaissance…';
+el('status').textContent='Préparation de la reconnaissance…';
+el('progressbar').value=0;
 worker=await Tesseract.createWorker('fra+eng',1,{
 logger:m=>{
 if(m.status==='recognizing text'){
-el('progressbar').value=Math.round(m.progress*100);
+el('progressbar').value=Math.round(
+(index+m.progress)/photos.length*100
+);
 }
 }
 });
-let result=[];
-for(let i=0;i<photos.length;i++){
-el('status').textContent='Analyse de la photo '+(i+1)+' sur '+photos.length;
-el('progressbar').value=0;
-const r=await worker.recognize(photos[i]);
-result.push(r.data.text);
+for(index=0;index<photos.length;index++){
+el('status').textContent=
+'Analyse de la photo '+(index+1)+' sur '+photos.length;
+const source=mode==='enhanced'?
+await improvePhoto(photos[index]):photos[index];
+const r=await worker.recognize(source);
+let text=r.data.text
+.replace(/(\p{L})-\s*\n\s*(\p{L})/gu,'$1$2')
+.trim();
+if(text)extracted.push(text);
 }
-const previous=el('content').value;
-el('content').value=[previous,...result].filter(Boolean).join('\n\n');
-el('status').textContent='Terminé ! Vérifie et corrige le texte si nécessaire.';
+if(extracted.length){
+const previous=el('content').value.trim();
+if(!previous||confirm('Remplacer le texte actuel par le texte extrait ?')){
+el('content').value=extracted.join('\n\n');
+}else{
+el('content').value=previous+'\n\n'+extracted.join('\n\n');
+}
+el('status').textContent=
+'✅ Terminé ! Relis et corrige les erreurs éventuelles.';
+}else{
+el('status').textContent=
+'Aucun texte détecté. Essaie une photo plus nette.';
+}
 el('progressbar').value=100;
 }catch(e){
-el('status').textContent='La reconnaissance a échoué. Vérifie ta connexion Internet et réessaie.';
+if(extracted.length){
+el('content').value=[
+el('content').value.trim(),...extracted
+].filter(Boolean).join('\n\n');
+}
+el('status').textContent=
+'Analyse interrompue. Vérifie ta connexion et réessaie.';
 }finally{
-if(worker){try{await worker.terminate()}catch{}}
+if(worker){
+try{await worker.terminate()}catch{}
+}
 busy=false;
 }
 }
+
 function addLesson(){
 if(busy)return;
 const title=el('title').value.trim();
@@ -233,17 +459,43 @@ if(!title||(!content&&!photos.length)){
 alert('Ajoute un titre et du texte ou une photo.');
 return;
 }
-const next=[...lessons,{
+const lesson={
 subject:el('subject').value,
-title,content,photos:[...photos]
-}];
+title,
+content,
+photos:[...photos]
+};
+const next=[...lessons];
+if(editing>=0){
+next[editing]=lesson;
+}else{
+next.push(lesson);
+}
 if(save('lessons',next)){
 lessons=next;
 show('lessons');
 }
 }
+
+function editLesson(i){
+if(busy)return;
+const l=lessons[i];
+editing=i;
+el('subject').value=l.subject;
+el('title').value=l.title;
+el('content').value=l.content||'';
+photos=Array.isArray(l.photos)?[...l.photos]:[];
+renderPhotos();
+el('saveButton').textContent='Enregistrer les modifications';
+el('title').scrollIntoView({behavior:'smooth'});
+}
+
 function renderLessons(){
 const box=el('items');
+box.replaceChildren();
+if(!lessons.length){
+box.textContent='Aucune leçon enregistrée.';
+}
 lessons.forEach((l,i)=>{
 const d=document.createElement('div');
 d.className='item';
@@ -253,15 +505,30 @@ d.append(h);
 const p=document.createElement('p');
 p.textContent=l.content||'';
 d.append(p);
-const images=Array.isArray(l.photos)?l.photos:[];
-images.forEach(src=>{
+(Array.isArray(l.photos)?l.photos:[]).forEach(src=>{
 const img=document.createElement('img');
 img.src=src;
 d.append(img);
 });
-const b=document.createElement('button');
-b.textContent='Supprimer';
-b.onclick=()=>{
+const edit=document.createElement('button');
+edit.textContent='✏️ Modifier';
+edit.onclick=()=>editLesson(i);
+d.append(edit);
+const practice=document.createElement('button');
+practice.textContent='🎯 Réviser';
+practice.onclick=()=>{
+if(busy)return;
+if(!(l.content||'').trim()){
+alert('Extrais ou ajoute du texte avant de créer un quiz.');
+return;
+}
+show('practice');
+el('quizLesson').value=String(i);
+};
+d.append(practice);
+const del=document.createElement('button');
+del.textContent='🗑️ Supprimer';
+del.onclick=()=>{
 if(busy)return;
 if(confirm('Supprimer cette leçon ?')){
 const next=lessons.filter((_,j)=>j!==i);
@@ -271,29 +538,226 @@ show('lessons');
 }
 }
 };
-d.append(b);
+d.append(del);
 box.append(d);
 });
 }
+
+function shuffle(array){
+const a=[...array];
+for(let i=a.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[a[i],a[j]]=[a[j],a[i]];
+}
+return a;
+}
+
+const stop=new Set(
+'comme cette celui celles ceux ainsi alors après avant encore aussi autre autres leurs notre votre toutes toute tous pour dans avec sans entre depuis pendant selon parce quand donc mais plus moins très même être avoir faire fait sont était étaient sera seront peut peuvent doit doivent elle elles nous vous leur lequel laquelle lesquels lesquelles quelque quelques chaque aucun aucune seulement vraiment beaucoup toujours jamais the this that these those which where when from with have been were will would could should about there their'.split(' ')
+);
+
+function normalize(word){
+return word.toLocaleLowerCase('fr');
+}
+
+function words(text){
+return text.match(/\p{L}{4,}/gu)||[];
+}
+
+function useful(word){
+return word.length>=5&&!stop.has(normalize(word));
+}
+
+function makeQuiz(text,count){
+const clean=text.replace(/\s+/g,' ').trim();
+const sentences=clean
+.split(/(?<=[.!?;])\s+/)
+.filter(s=>s.length>=30&&s.length<=450);
+const allWords=[...new Set(words(clean)
+.filter(useful).map(normalize))];
+const questions=[];
+const used=new Set();
+
+for(const sentence of shuffle(sentences)){
+if(questions.length>=count)break;
+const candidates=shuffle(words(sentence)
+.filter(useful));
+const answer=candidates.find(w=>!used.has(normalize(w)));
+if(!answer)continue;
+
+const wrong=shuffle(allWords.filter(w=>
+w!==normalize(answer)&&
+!normalize(sentence).includes(w)
+)).slice(0,3);
+
+if(wrong.length<3)continue;
+
+const escaped=answer.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const pattern=new RegExp(escaped,'giu');
+const prompt=sentence.replace(pattern,'________');
+
+questions.push({
+prompt,
+answer:normalize(answer),
+options:shuffle([normalize(answer),...wrong]),
+original:sentence
+});
+
+used.add(normalize(answer));
+}
+return questions;
+}
+
+function startQuiz(){
+const selected=el('quizLesson').value;
+if(selected===''){
+alert('Ajoute d’abord une leçon contenant du texte.');
+return;
+}
+const lesson=lessons[Number(selected)];
+if(!lesson){
+alert('Leçon introuvable.');
+return;
+}
+const count=Number(el('quizCount').value);
+quiz=makeQuiz(lesson.content||'',count);
+if(!quiz.length){
+alert('Ton cours est trop court ou ne contient pas assez de phrases pour créer un quiz. Ajoute davantage de texte.');
+return;
+}
+quizTitle=lesson.title;
+questionIndex=0;
+score=0;
+renderQuestion();
+}
+
+function renderQuestion(){
+answered=false;
+const q=quiz[questionIndex];
+page.innerHTML=`
+<h2>Quiz 🎯</h2>
+<p id="quizTitle"></p>
+<p>Question ${questionIndex+1} sur ${quiz.length}</p>
+<progress value="${questionIndex}" max="${quiz.length}"></progress>
+<h3>Complète la phrase :</h3>
+<div class="item" id="question"></div>
+<div id="options"></div>
+<div id="feedback"></div>
+<button class="action" id="next" hidden onclick="nextQuestion()">
+Question suivante ➜
+</button>`;
+el('quizTitle').textContent=quizTitle;
+el('question').textContent=q.prompt;
+
+q.options.forEach(option=>{
+const b=document.createElement('button');
+b.className='quizOption';
+b.textContent=option;
+b.onclick=()=>checkAnswer(option);
+el('options').append(b);
+});
+}
+
+function checkAnswer(option){
+if(answered)return;
+answered=true;
+const q=quiz[questionIndex];
+const correct=option===q.answer;
+if(correct)score++;
+el('feedback').className=correct?'good':'bad';
+el('feedback').textContent=
+(correct?'Bravo ! Bonne réponse. 🎉':
+'La bonne réponse était : '+q.answer+'.')+
+'\n\n'+q.original;
+el('feedback').style.whiteSpace='pre-wrap';
+el('options').querySelectorAll('button')
+.forEach(b=>{
+b.disabled=true;
+if(b.textContent===q.answer){
+b.style.background='#dcfce7';
+b.style.color='#166534';
+}
+});
+el('next').hidden=false;
+if(questionIndex===quiz.length-1){
+el('next').textContent='Voir mon résultat';
+}
+}
+
+function nextQuestion(){
+if(!answered)return;
+questionIndex++;
+if(questionIndex<quiz.length){
+renderQuestion();
+}else{
+finishQuiz();
+}
+}
+
+function finishQuiz(){
+const percent=Math.round(score/quiz.length*100);
+const result={
+title:quizTitle,
+score,
+total:quiz.length,
+date:new Date().toLocaleDateString('fr-FR')
+};
+const next=[...results,result];
+const saved=save('results',next);
+if(saved)results=next;
+page.innerHTML=`
+<h2>Quiz terminé ! ⭐</h2>
+<div class="score">${score}/${quiz.length}</div>
+<p style="text-align:center">${percent} % de réussite</p>
+<p style="text-align:center">${
+percent===100?'Excellent travail ! 🎉':
+percent>=70?'Bravo, continue comme ça ! 💙':
+'Continue à t’entraîner, tu progresses ! 💪'
+}</p>
+<p>${saved?'Résultat enregistré.':'Résultat non enregistré.'}</p>
+<button class="action" onclick="retryQuiz()">🔄 Recommencer</button>
+<button class="action" onclick="show('practice')">Autre quiz</button>
+<button onclick="show('progress')">📊 Ma progression</button>`;
+}
+
+function retryQuiz(){
+quiz=shuffle(quiz).map(q=>({
+...q,options:shuffle(q.options)
+}));
+score=0;
+questionIndex=0;
+renderQuestion();
+}
+
 function addExam(){
 const title=el('exam').value.trim();
 const date=el('date').value;
-if(!title||!date){alert('Indique le contrôle et sa date.');return}
-exams.push({title,date});
-save('exams',exams);
+if(!title||!date){
+alert('Indique le contrôle et sa date.');
+return;
+}
+const next=[...exams,{title,date}];
+if(save('exams',next)){
+exams=next;
 show('planning');
 }
+}
+
 function saveProfile(){
-name=el('name').value.trim();
-save('name',name);
+const next=el('name').value.trim();
+if(save('name',next)){
+name=next;
 show('home');
 }
+}
+
 function setColor(color){
 document.body.style.background=color;
 save('color',color);
 }
-setColor(load('color','#eef2ff'));
+
+document.body.style.background=load('color','#eef2ff');
 show('home');
 </script>
 </body>
-</html>
+  </html>
