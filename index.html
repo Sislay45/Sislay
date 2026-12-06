@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sislay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eef2ff;color:#28365d}
+header{background:#dce4ff;padding:24px;text-align:center}
+h1{margin:8px;font-size:32px}
+main{max-width:700px;margin:auto;padding:20px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{background:white;color:#344b85;border:0;border-radius:16px;padding:18px;font-size:16px;cursor:pointer;box-shadow:0 3px 10px #26365d12}
+button:active{background:#dbeafe}
+section{background:white;border-radius:20px;padding:20px;margin-top:20px}
+textarea,input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;margin:8px 0}
+textarea{min-height:160px}
+small{color:#64748b}
+</style>
+</head>
+<body>
+<header>
+<div style="font-size:48px">⭐</div>
+<h1>Sislay</h1>
+<p>Apprends à ton rythme 💙</p>
+</header>
+<main>
+<nav>
+<button onclick="ouvrir('accueil')">🏠 Accueil</button>
+<button onclick="ouvrir('matieres')">📚 Matières</button>
+<button onclick="ouvrir('lecons')">📝 Mes leçons</button>
+<button onclick="ouvrir('quiz')">🎯 Entraînement</button>
+<button onclick="ouvrir('planning')">📅 Planning</button>
+<button onclick="ouvrir('progression')">📊 Progression</button>
+<button onclick="ouvrir('ia')">✨ Assistant IA</button>
+<button onclick="ouvrir('profil')">⚙️ Profil</button>
+</nav>
+<section id="page"></section>
+</main>
+<script>
+const page=document.getElementById('page');
+function ouvrir(n){
+const titres={
+accueil:'Bienvenue dans Sislay !',
+matieres:'Mes matières',
+lecons:'Mes leçons',
+quiz:'Entraînement',
+planning:'Planning de révision',
+progression:'Ma progression',
+ia:'Assistant IA',
+profil:'Mon profil'
+};
+page.innerHTML='';
+const h=document.createElement('h2');
+h.textContent=titres[n];
+page.append(h);
+if(n==='accueil'){
+page.append('Prête à réviser aujourd’hui ? Choisis une rubrique pour commencer.');
+}else if(n==='ia'||n==='quiz'||n==='progression'){
+page.append('Cette fonctionnalité sera intégrée dans une prochaine étape.');
+}else{
+const t=document.createElement('textarea');
+t.placeholder='Écris ici tes informations ou tes notes…';
+t.value=localStorage.getItem('sislay-'+n)||'';
+t.oninput=()=>localStorage.setItem('sislay-'+n,t.value);
+page.append(t);
+const s=document.createElement('small');
+s.textContent='Sauvegarde automatique sur cet appareil.';
+page.append(s);
+}
+}
+ouvrir('accueil');
+</script>
+</body>
+</html>
