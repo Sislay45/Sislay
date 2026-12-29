@@ -71,7 +71,7 @@ nav .nav-homework{grid-column:1/-1;background:#e1e6ff;color:#344b85;font-weight:
 <div style="font-size:48px">⭐</div>
 <h1>Sislay</h1>
 <p>Apprends à ton rythme 💙</p>
-<small>Version 9</small>
+<small>Version 9.1</small>
 </header>
 <main>
 <nav>
@@ -956,7 +956,7 @@ function getHomework(id){return homework.find(h=>h.id===id);}
 function homeworkSummary(target,max=3){
  const container=el(target);if(!container)return;
  container.replaceChildren();
- const pending=sortedHomework(false);
+ const pending=sortedHomework(false).filter(h=>!h.practiceOf);
  if(!pending.length){const p=document.createElement('p');p.className='note';p.textContent='Aucun devoir à faire.';container.append(p);}
  for(const h of pending.slice(0,max)){
   const b=document.createElement('button');b.className='hw-summary';
@@ -972,7 +972,7 @@ function showHomework(){
  <div class="hw-heading"><h2>Mes devoirs 📒</h2></div>
 <div class="hw-actions"><button class="action" onclick="newHomeworkPhoto()">📷 Prendre en photo</button><button class="soft" onclick="newHomework()">＋ Saisir un devoir</button></div>
 <p class="note">Prends une photo de ton exercice : Sislay tente d'en extraire le texte automatiquement.</p>
- <label>Afficher<select id="hwFilter" onchange="renderHomeworkList()"><option value="all">Tous les devoirs</option><option value="pending">À faire / En cours</option><option value="done">Terminés</option></select></label>
+ <label>Afficher<select id="hwFilter" onchange="renderHomeworkList()"><option value="all">Tous les devoirs</option><option value="pending">À faire / En cours</option><option value="done">Terminés</option><option value="practice">Entraînements ciblés</option></select></label>
  <div id="hwList"></div>
  <div id="hwForm" class="hw-form" hidden>
  <h3 id="hwFormTitle">Nouveau devoir</h3>
@@ -1001,7 +1001,7 @@ function showHomework(){
 function renderHomeworkList(){
  const box=el('hwList');if(!box)return;box.replaceChildren();
  const filter=el('hwFilter').value||'all';
- const items=sortedHomework().filter(h=>filter==='all'||(filter==='pending'?h.status!=='done':h.status==='done'));
+ const items=sortedHomework().filter(h=>filter==='all'||(filter==='practice'?!!h.practiceOf:filter==='pending'?h.status!=='done':h.status==='done'));
  if(!items.length){const p=document.createElement('p');p.className='note';p.textContent='Aucun devoir dans cette liste.';box.append(p);}
  for(const h of items){
   const card=document.createElement('article');card.className='hw-card';
@@ -1011,7 +1011,7 @@ function renderHomeworkList(){
   head.append(label,status);card.append(head);
   const title=document.createElement('h3');title.textContent=h.title;card.append(title);
   const due=document.createElement('p');const late=h.status!=='done'&&h.due&&h.due<todayISO();
-  due.className=late?'hw-alert':'note';due.textContent=(late?'En retard · ':'')+formatDue(h.due);card.append(due);
+  due.className=late?'hw-alert':'note';due.textContent=h.practiceOf?'Entraînement ciblé · '+formatDue(h.due):(late?'En retard · ':'')+formatDue(h.due);card.append(due);
   if(h.content){const details=document.createElement('details'),sum=document.createElement('summary'),p=document.createElement('p');sum.textContent='Voir l’énoncé';p.className='pack-text';p.textContent=h.content;details.append(sum,p);card.append(details);}
   if(h.pdf||h.photos?.length){const attachments=document.createElement('p');attachments.className='note';attachments.textContent=[h.photos?.length?h.photos.length+' photo(s)':'',h.pdf?'PDF : '+h.pdf.name:''].filter(Boolean).join(' · ');card.append(attachments);}
   const actions=document.createElement('div');actions.className='hw-actions';
@@ -1104,11 +1104,12 @@ function showHomeworkHelp(id,initialMode='hints'){
  const h=getHomework(id);if(!h)return;
  closeCrop();resetPDF();activeHelpId=id;preparedHomework=null;preparedHomeworkAttempt='';helpDraft=null;answerPhotosDraft=Array.isArray(h.answerPhotos)?h.answerPhotos.slice():[];
  page.innerHTML=`
- <button class="soft" onclick="show('homework')">← Mes devoirs</button>
+ <button class="soft" onclick="saveAndReturnToHomework()">← Mes devoirs</button>
+ <div id="practiceOrigin" hidden></div>
  <h2 id="helpTitle"></h2>
  <p class="note" id="helpSub"></p><span id="helpStatus" class="hw-tag"></span>
  <div class="item"><h3>Énoncé</h3><div id="helpStatement" class="pack-text"></div><div id="helpAttachments"></div></div>
- <div class="answer-box">
+ <div class="answer-box" id="answerPanel">
 <h3>Ma réponse à l’exercice</h3>
 <p class="note">Écris ta réponse ou photographie ton travail. Tu pourras recevoir une correction qui explique précisément tes éventuelles erreurs.</p>
 <label>Mon brouillon / mes réponses<textarea id="helpAnswer" placeholder="Écris ta réponse et, si possible, les étapes de ton raisonnement…"></textarea></label>
@@ -1139,7 +1140,17 @@ function showHomeworkHelp(id,initialMode='hints'){
  <p id="helpMessage" role="status" aria-live="polite"></p>
  </div>
  <div id="helpSaved"></div>`;
- el('helpTitle').textContent=h.title;el('helpSub').textContent=h.subject+' · '+formatDue(h.due);el('helpStatus').textContent=hwStatuses[h.status]||hwStatuses.todo;
+ el('helpTitle').textContent=h.title;el('helpSub').textContent=h.subject+' · '+(h.practiceOf?'Entraînement ciblé · ':'')+formatDue(h.due);el('helpStatus').textContent=hwStatuses[h.status]||hwStatuses.todo;
+ if(h.practiceOf){
+  const origin=el('practiceOrigin'),source=getHomework(h.practiceOf);
+  const p=document.createElement('p');p.className='note';p.textContent='Exercice pour consolider ce que tu viens d’apprendre. Ton travail est enregistré séparément du devoir initial.';
+  origin.append(p);origin.hidden=false;
+  if(source){
+   const b=document.createElement('button');b.className='soft';b.textContent='← Revenir à l’exercice précédent';
+   b.onclick=()=>{if(saveHomeworkAttempt(false)){showHomeworkHelp(source.id);el('helpSaved')?.scrollIntoView?.({behavior:'smooth',block:'start'});}};
+   origin.append(b);
+  }
+ }
  el('helpStatement').textContent=h.content||'Aucun texte saisi. Retourne modifier le devoir pour écrire ou extraire son énoncé.';
  el('helpAnswer').value=h.answer||'';
  el('helpMode').value=initialMode==='check'?'check':'hints';el('answerOCRLanguage').value=answerLanguage(h.subject);renderAnswerPhotos();
@@ -1148,6 +1159,33 @@ function showHomeworkHelp(id,initialMode='hints'){
  if(h.pdf){const b=document.createElement('button');b.className='soft';b.textContent='📄 Télécharger le PDF original';b.onclick=()=>downloadStoredPDF(h.pdf);el('helpAttachments').append(b);}
  lessons.forEach((l,i)=>{if((l.content||'').trim())el('helpCourse').add(new Option(l.subject+' — '+l.title,i));});
  renderHomeworkHelp(h.help);
+}
+function saveAndReturnToHomework(){
+ if(saveHomeworkAttempt(false))show('homework');
+}
+function findFollowUp(parentId,question){
+ return homework.find(h=>h.practiceOf===parentId&&h.practicePrompt===question&&h.content===question);
+}
+function openFollowUp(parentId,question,mode='write'){
+ if(busy||activeHelpId!==parentId)return;
+ const parent=getHomework(parentId);
+ if(!parent||!question||parent.help?.pourContinuer!==question)return;
+ if(!saveHomeworkAttempt(false))return;
+ let child=findFollowUp(parentId,question);
+ if(!child){
+  const snippet=question.replace(/\s+/g,' ').slice(0,65).trim();
+  child={id:homeworkId(),title:'Entraînement : '+snippet+(question.length>65?'…':''),subject:parent.subject,
+   content:question,due:'',status:'doing',answer:'',photos:[],photoEdits:[],answerPhotos:[],
+   practiceOf:parentId,practicePrompt:question,updatedAt:new Date().toISOString()};
+  const next=[...homework,child];
+  if(!save('homework',next))return;
+  homework=next;
+ }
+ showHomeworkHelp(child.id,'check');
+ if(activeHelpId!==child.id)return;
+ el('answerPanel').scrollIntoView?.({behavior:'smooth',block:'start'});
+ if(mode==='camera'||mode==='gallery')el(mode==='camera'?'answerCamera':'answerGallery').click();
+ else el('helpAnswer').focus?.({preventScroll:true});
 }
 function saveHomeworkAttempt(notify=true){
  if(busy)return false;
@@ -1246,7 +1284,23 @@ function renderHomeworkHelp(help){
   panel.append(area,b);target.append(panel);
  }
  if(help.correction){const details=document.createElement('details');details.className='hw-card';const summary=document.createElement('summary');summary.textContent='Afficher la correction détaillée';const p=document.createElement('div');p.className='pack-text';p.textContent=help.correction;details.append(summary,p);target.append(details);}
- if(help.pourContinuer)appendPackText(target,'Et maintenant ?',help.pourContinuer);
+ if(help.pourContinuer){
+  const parentId=activeHelpId,question=help.pourContinuer;
+  const panel=appendPackText(target,'À toi de jouer !',question);
+  const existing=findFollowUp(parentId,question);
+  if(existing){
+   const state=document.createElement('p');state.className='note';
+   state.textContent=existing.help&&!existing.help.stale?'Correction enregistrée : tu peux la revoir.':existing.answer||existing.answerPhotos?.length?'Brouillon enregistré : tu peux le reprendre.':'Exercice ouvert : tu peux continuer.';
+   panel.append(state);
+  }
+  const buttons=document.createElement('div');buttons.className='hw-actions';
+  const options=[['✏️ '+(existing?'Reprendre ma réponse':'Écrire ma réponse'),'write','action'],['📷 Photographier mon cahier','camera','soft'],['🖼️ Choisir une photo','gallery','soft']];
+  for(const [label,mode,cls] of options){
+   const b=document.createElement('button');b.className=cls;b.textContent=label;b.onclick=()=>openFollowUp(parentId,question,mode);buttons.append(b);
+  }
+  panel.append(buttons);
+  const note=document.createElement('p');note.className='note';note.textContent='Retrouve aussi cet exercice dans Mes devoirs → Entraînements ciblés. Tu pourras demander des indices et faire corriger ta réponse.';panel.append(note);
+ }
 }
 
  /* Photos de réponses, traitées localement. */
