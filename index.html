@@ -5,36 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sislay</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#eef2ff;color:#28365d}
-header{text-align:center;background:#dce4ff;padding:24px}
-h1{margin:8px}
-main{max-width:800px;margin:auto;padding:16px}
-nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-button{border:0;border-radius:14px;padding:14px;background:white;color:#344b85;font-size:15px;cursor:pointer}
-button:disabled{opacity:.5}
-section{background:white;border-radius:20px;padding:20px;margin-top:18px}
-input,textarea,select{width:100%;padding:12px;margin:8px 0;border:1px solid #ccd5ed;border-radius:10px;font:inherit}
-textarea{min-height:200px}
-.action{background:#526bc4;color:white;margin:5px 0}
-.item{background:#eef2ff;padding:14px;margin:10px 0;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
-img{max-width:100%;max-height:450px;border-radius:12px;margin:8px 0}
-small{color:#64748b}
-progress{width:100%}
-.good{background:#dcfce7;color:#166534;padding:14px;border-radius:12px}
-.bad{background:#fee2e2;color:#991b1b;padding:14px;border-radius:12px}
-.quizOption{display:block;width:100%;text-align:left;background:#eef2ff;margin:8px 0}
-.ocr{background:#895bc4;color:white;margin:8px 0}
-.score{font-size:32px;font-weight:bold;text-align:center}
-</style>
+<style> *{box-sizing:border-box} body{margin:0;font-family:Arial,sans-serif;background:#eef2ff;color:#28365d} header{text-align:center;background:#dce4ff;padding:24px} h1{margin:8px} main{max-width:800px;margin:auto;padding:16px} nav{display:grid;grid-template-columns:1fr 1fr;gap:10px} button{border:0;border-radius:14px;padding:14px;background:white;color:#344b85;font-size:15px;cursor:pointer} button:disabled{opacity:.5} section{background:white;border-radius:20px;padding:20px;margin-top:18px} input,textarea,select{width:100%;padding:12px;margin:8px 0;border:1px solid #ccd5ed;border-radius:10px;font:inherit} textarea{min-height:200px} .action{background:#526bc4;color:white;margin:5px 0} .item{background:#eef2ff;padding:14px;margin:10px 0;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere} img{max-width:100%;max-height:450px;border-radius:12px;margin:8px 0} small{color:#64748b} progress{width:100%} .good{background:#dcfce7;color:#166534;padding:14px;border-radius:12px} .bad{background:#fee2e2;color:#991b1b;padding:14px;border-radius:12px} .quizOption{display:block;width:100%;text-align:left;background:#eef2ff;margin:8px 0} .ocr{background:#895bc4;color:white;margin:8px 0} .score{font-size:32px;font-weight:bold;text-align:center}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #6d64bf;outline-offset:3px}
+.photo-card{background:#f0f3ff;border-radius:14px;padding:12px;margin:12px 0}
+.photo-card img{display:block;max-height:300px;object-fit:contain;max-width:100%;margin:auto}
+.photo-card small{display:block;margin:10px 0}
+.photo-actions{display:flex;gap:8px;flex-wrap:wrap}
+.soft{background:#dce4ff;color:#344b85}
+.report{margin:12px 0;background:#e8f4ff;border:1px solid #b5d4fb;border-radius:12px;padding:12px}
+.report.warning{background:#fff4d8;border-color:#e4ba65;color:#654710}
+.report p{font-size:.9rem}.report div{margin-top:5px}.report details{margin-top:12px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit}
+dialog{border:none;border-radius:18px;padding:18px;max-width:min(94vw,630px);width:100%;max-height:92dvh;color:#28365d;overflow:auto}
+dialog::backdrop{background:#111827aa}
+dialog canvas{display:block;max-width:100%;max-height:45vh;object-fit:contain;margin:10px auto;background:#eef2ff;border-radius:8px}
+.crop-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.crop-controls label{font-size:.9rem}.crop-controls input{padding:0;margin:6px 0;accent-color:#526bc4}
+.crop-actions{display:flex;gap:6px;flex-wrap:wrap}.crop-actions button{padding:10px;background:#eef2ff}
+.note{font-size:.9rem;color:#59678d;line-height:1.4}
+.report[hidden]{display:none}
+@media(max-width:350px){.crop-controls{grid-template-columns:1fr}}
+ </style>
 </head>
 <body>
 <header>
 <div style="font-size:48px">⭐</div>
 <h1>Sislay</h1>
 <p>Apprends à ton rythme 💙</p>
-<small>Version 5</small>
+<small>Version 6</small>
 </header>
 <main>
 <nav>
@@ -49,139 +47,81 @@ progress{width:100%}
 </nav>
 <section id="page"></section>
 </main>
-<script>
-const el=id=>document.getElementById(id);
-const page=el('page');
+<script> const el=id=>document.getElementById(id); const page=el('page');
 
-function load(key,fallback){
-try{
-return JSON.parse(localStorage.getItem('sislay2_'+key))??fallback;
-}catch{return fallback}
-}
+function load(key,fallback){ try{ return JSON.parse(localStorage.getItem('sislay2_'+key))??fallback; }catch{return fallback} }
 
-function save(key,value){
-try{
-localStorage.setItem('sislay2_'+key,JSON.stringify(value));
-return true;
-}catch{
-alert('Stockage insuffisant. Essaie avec moins de photos.');
-return false;
-}
-}
+function save(key,value){ try{ localStorage.setItem('sislay2_'+key,JSON.stringify(value)); return true; }catch{ alert('Stockage insuffisant. Essaie avec moins de photos.'); return false; } }  const defaults=[ 'Français','Mathématiques','Histoire-Géographie', 'Anglais','Anglais AMC','Physique-Chimie', 'Histoire des arts','Enseignement scientifique', 'SVT','Langue vivante B','EMC','EPS' ];
 
-const defaults=[
-'Français','Mathématiques','Histoire-Géographie',
-'Anglais','Anglais AMC','Physique-Chimie',
-'Histoire des arts','Enseignement scientifique',
-'SVT','Langue vivante B','EMC','EPS'
-];
+let subjects=[...new Set([...load('subjects',[]),...defaults])]; let lessons=load('lessons',[]); let exams=load('exams',[]); let results=load('results',[]); let name=load('name',''); let photos=[]; let photoEdits=[]; let editing=-1; let busy=false; let quiz=[]; let questionIndex=0; let score=0; let quizTitle=''; let answered=false;
 
-let subjects=[...new Set([...load('subjects',[]),...defaults])];
-let lessons=load('lessons',[]);
-let exams=load('exams',[]);
-let results=load('results',[]);
-let name=load('name','');
-let photos=[];
-let editing=-1;
-let busy=false;
-let quiz=[];
-let questionIndex=0;
-let score=0;
-let quizTitle='';
-let answered=false;
+function list(id,items){ items.forEach(text=>{ const d=document.createElement('div'); d.className='item'; d.textContent=text; el(id).appendChild(d); }); }
 
-function list(id,items){
-items.forEach(text=>{
-const d=document.createElement('div');
-d.className='item';
-d.textContent=text;
-el(id).appendChild(d);
-});
-}
+function show(tab){ if(busy){ alert('Attends la fin du traitement.'); return; }
 
-function show(tab){
-if(busy){
-alert('Attends la fin du traitement.');
-return;
-}
-
-if(tab==='home'){
-page.innerHTML=`
-<h2>Bienvenue dans Sislay 💙</h2>
+if(tab==='home'){ page.innerHTML=` <h2>Bienvenue dans Sislay 💙</h2>
 <p id="welcome"></p>
 <h3>Prochains contrôles</h3>
 <div id="items"></div>
 <button class="action" onclick="show('lessons')">📸 Importer un cours</button>
-<button class="action" onclick="show('practice')">🎯 Réviser mes cours</button>`;
-el('welcome').textContent=name?
-'Prête à réviser, '+name+' ?':'Prête à réviser ?';
-list('items',exams.filter(e=>
-e.date>=new Date().toLocaleDateString('sv-SE'))
-.sort((a,b)=>a.date.localeCompare(b.date))
-.map(e=>e.date+' — '+e.title));
-}
+<button class="action" onclick="show('practice')">🎯 Réviser mes cours</button>`; el('welcome').textContent=name? 'Prête à réviser, '+name+' ?':'Prête à réviser ?'; list('items',exams.filter(e=> e.date>=new Date().toLocaleDateString('sv-SE')) .sort((a,b)=>a.date.localeCompare(b.date)) .map(e=>e.date+' — '+e.title)); }
 
-if(tab==='subjects'){
-page.innerHTML=`
-<h2>Mes matières</h2>
+if(tab==='subjects'){ page.innerHTML=` <h2>Mes matières</h2>
 <input id="subject" placeholder="Nouvelle matière">
 <button class="action" onclick="addSubject()">Ajouter</button>
-<div id="items"></div>`;
-list('items',subjects);
-}
+<div id="items"></div>`; list('items',subjects); }
 
-if(tab==='lessons'){
-photos=[];
-editing=-1;
-page.innerHTML=`
-<h2>Mes leçons 📚</h2>
+if(tab==='lessons'){ closeCrop(); photos=[]; photoEdits=[]; editing=-1; page.innerHTML=` <h2>Mes leçons 📚</h2>
 <select id="subject"></select>
 <input id="title" placeholder="Titre du chapitre">
 <h3>📸 Ajouter des photos de cours</h3>
-<button class="action" onclick="el('camera').click()">
-📷 Prendre une photo
-</button>
-<button class="action" onclick="el('gallery').click()">
-🖼️ Choisir dans ma galerie
-</button>
-<input hidden id="camera" type="file"
-accept="image/*" capture="environment"
-onchange="addPhotos(this)">
-<input hidden id="gallery" type="file"
-accept="image/*" multiple
-onchange="addPhotos(this)">
+<button class="action" onclick="el('camera').click()"> 📷 Prendre une photo </button>
+<button class="action" onclick="el('gallery').click()"> 🖼️ Choisir dans ma galerie </button>
+<input hidden id="camera" type="file" accept="image/*" capture="environment" onchange="addPhotos(this)">
+<input hidden id="gallery" type="file" accept="image/*" multiple onchange="addPhotos(this)">
 <div id="preview"></div>
-<label>
-Mode de reconnaissance
+<p class="note">Recadre chaque photo pour ne garder que la feuille. Pour les écrits imprimés, essaie le mode automatique.</p>
+<label>Mode de reconnaissance
 <select id="ocrMode">
+<option value="auto" selected>Automatique (compare les deux)</option>
 <option value="enhanced">Contraste amélioré</option>
 <option value="original">Photo originale</option>
-</select>
-</label>
-<button class="ocr" onclick="recognize()">
-✨ Extraire le texte des photos
-</button>
-<p id="status"></p>
+</select></label>
+<label>Langue du cours
+<select id="ocrLanguage">
+<option value="fra">Français</option><option value="eng">Anglais</option><option value="fra+eng">Français + anglais</option>
+</select></label>
+<label>Disposition du texte
+<select id="ocrLayout"><option value="3">Page complète / colonnes (automatique)</option><option value="6">Un seul bloc de texte</option><option value="11">Texte dispersé</option></select></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ocrClean" checked style="width:auto"> Nettoyer les caractères de bordure évidents</label>
+<button class="ocr" id="ocrButton" onclick="recognize()">✨ Extraire le texte des photos</button>
+<p id="status" role="status" aria-live="polite"></p>
 <progress id="progressbar" value="0" max="100"></progress>
-<textarea id="content"
-placeholder="Écris, colle ou extrais ton cours ici"></textarea>
+<div id="ocrReport" hidden></div>
+<textarea id="content" placeholder="Écris, colle ou extrais ton cours ici"></textarea>
 <label>Importer un fichier texte</label>
-<input type="file" accept=".txt,text/plain"
-onchange="importText(this)">
-<button class="action" id="saveButton" onclick="addLesson()">
-Enregistrer la leçon
-</button>
+<input type="file" accept=".txt,text/plain" onchange="importText(this)">
+<button class="action" id="saveButton" onclick="addLesson()"> Enregistrer la leçon </button>
 <button onclick="show('lessons')">Nouvelle leçon</button>
 <h3>Leçons enregistrées</h3>
-<div id="items"></div>`;
-subjects.forEach(s=>
-el('subject').add(new Option(s,s)));
-renderLessons();
-}
+<div id="items"></div>
+<dialog id="cropDialog" oncancel="closeCrop()">
+<h2>Recadrer la photo</h2>
+<p class="note">Ajuste les quatre bords : seule la zone claire sera reconnue. La photo originale est conservée.</p>
+<canvas id="cropCanvas" aria-label="Aperçu du recadrage"></canvas>
+<div class="crop-actions"><button onclick="rotateCrop(-90)">↶ Gauche</button><button onclick="rotateCrop(90)">↷ Droite</button><button id="mirrorCrop" onclick="cropDraft.mirror=!cropDraft.mirror;refreshCrop()">Retourner en miroir</button></div>
+<div class="crop-controls">
+<label>Haut · <span id="crop-val-top">0 %</span><input id="crop-top" type="range" min="0" max="45" value="0" oninput="changeCrop('top',this.value)"></label>
+<label>Bas · <span id="crop-val-bottom">0 %</span><input id="crop-bottom" type="range" min="0" max="45" value="0" oninput="changeCrop('bottom',this.value)"></label>
+<label>Gauche · <span id="crop-val-left">0 %</span><input id="crop-left" type="range" min="0" max="45" value="0" oninput="changeCrop('left',this.value)"></label>
+<label>Droite · <span id="crop-val-right">0 %</span><input id="crop-right" type="range" min="0" max="45" value="0" oninput="changeCrop('right',this.value)"></label>
+</div>
+<button class="action" onclick="applyCrop()">Appliquer</button>
+<button onclick="resetCrop()">Réinitialiser</button>
+<button onclick="closeCrop()">Annuler</button>
+</dialog>`; subjects.forEach(s=> el('subject').add(new Option(s,s))); el('subject').onchange=()=>setOCRLanguage(); setOCRLanguage(); renderLessons(); }
 
-if(tab==='practice'){
-page.innerHTML=`
-<h2>Entraînement 🎯</h2>
+if(tab==='practice'){ page.innerHTML=` <h2>Entraînement 🎯</h2>
 <p>Choisis une leçon pour créer un quiz.</p>
 <select id="quizLesson"></select>
 <label>Nombre de questions</label>
@@ -191,451 +131,331 @@ page.innerHTML=`
 <option value="15">15 questions</option>
 </select>
 <button class="action" onclick="startQuiz()">🚀 Commencer le quiz</button>
-<p><small>Les questions sont générées à partir des phrases de ton cours.</small></p>`;
-let available=0;
-lessons.forEach((l,i)=>{
-if((l.content||'').trim()){
-el('quizLesson').add(new Option(l.subject+' — '+l.title,i));
-available++;
-}
-});
-if(!available){
-el('quizLesson').add(new Option('Aucune leçon avec du texte',''));
-}
-}
+<p><small>Les questions sont générées à partir des phrases de ton cours.</small></p>`; let available=0; lessons.forEach((l,i)=>{ if((l.content||'').trim()){ el('quizLesson').add(new Option(l.subject+' — '+l.title,i)); available++; } }); if(!available){ el('quizLesson').add(new Option('Aucune leçon avec du texte','')); } }
 
-if(tab==='planning'){
-page.innerHTML=`
-<h2>Mon planning 📅</h2>
+if(tab==='planning'){ page.innerHTML=` <h2>Mon planning 📅</h2>
 <input id="exam" placeholder="Matière et chapitre">
 <input id="date" type="date">
 <button class="action" onclick="addExam()">Ajouter le contrôle</button>
-<div id="items"></div>`;
-list('items',exams.slice()
-.sort((a,b)=>a.date.localeCompare(b.date))
-.map(e=>e.date+' — '+e.title));
-}
+<div id="items"></div>`; list('items',exams.slice() .sort((a,b)=>a.date.localeCompare(b.date)) .map(e=>e.date+' — '+e.title)); }
 
-if(tab==='progress'){
-page.innerHTML=`
-<h2>Ma progression 📊</h2>
+if(tab==='progress'){ page.innerHTML=` <h2>Ma progression 📊</h2>
 <div id="items"></div>
 <h3>Historique des quiz</h3>
-<div id="history"></div>`;
-let total=results.reduce((s,r)=>s+r.total,0);
-let correct=results.reduce((s,r)=>s+r.score,0);
-list('items',[
-subjects.length+' matières',
-lessons.length+' leçons',
-exams.length+' contrôles',
-results.length+' quiz terminés',
-total?'Réussite moyenne : '+Math.round(correct/total*100)+' %':'Aucun score pour le moment'
-]);
-list('history',results.slice().reverse().map(r=>
-r.date+' — '+r.title+' : '+r.score+'/'+r.total));
-}
+<div id="history"></div>`; let total=results.reduce((s,r)=>s+r.total,0); let correct=results.reduce((s,r)=>s+r.score,0); list('items',[ subjects.length+' matières', lessons.length+' leçons', exams.length+' contrôles', results.length+' quiz terminés', total?'Moyenne des quiz : '+(correct/total*20).toFixed(1)+' / 20 ('+Math.round(correct/total*100)+' %)':'Aucun score pour le moment' ]); list('history',results.slice().reverse().map(r=> r.date+' — '+r.title+' : '+(r.total?(20*r.score/r.total).toFixed(1):'0')+'/20 ('+r.score+'/'+r.total+')')); }
 
-if(tab==='ai'){
-page.innerHTML=`
-<h2>Assistant IA ✨</h2>
+if(tab==='ai'){ page.innerHTML=` <h2>Assistant IA ✨</h2>
 <p>📸 Transforme tes photos en texte.</p>
 <p>🎯 Génère des quiz à partir de tes leçons.</p>
 <button class="action" onclick="show('lessons')">Importer un cours</button>
 <button class="action" onclick="show('practice')">Créer un quiz</button>
-<p><small>Assistant conversationnel non connecté pour le moment.</small></p>`;
-}
+<p><small>Assistant conversationnel non connecté pour le moment.</small></p>`; }
 
-if(tab==='profile'){
-page.innerHTML=`
-<h2>Mon profil</h2>
+if(tab==='profile'){ page.innerHTML=` <h2>Mon profil</h2>
 <input id="name" placeholder="Ton prénom">
 <button class="action" onclick="saveProfile()">Enregistrer</button>
 <p>Personnaliser les couleurs</p>
-<input type="color" id="color" onchange="setColor(this.value)">`;
-el('name').value=name;
-el('color').value=load('color','#eef2ff');
-}
-}
+<input type="color" id="color" onchange="setColor(this.value)"><h3>Sauvegarde</h3><p class="note">Télécharge une copie privée de tes leçons, photos et résultats. Ne la publie pas sur GitHub.</p><button class="action" onclick="exportBackup()">Télécharger ma sauvegarde</button>`; el('name').value=name; el('color').value=load('color','#eef2ff'); } }
 
-function addSubject(){
-const s=el('subject').value.trim();
-if(s&&!subjects.includes(s)){
-const next=[...subjects,s];
-if(save('subjects',next))subjects=next;
-}
-show('subjects');
-}
+function setOCRLanguage(){const s=el("subject").value;el("ocrLanguage").value=/anglais/i.test(s)?"eng":/langue vivante/i.test(s)?"fra+eng":"fra";} function addSubject(){ const s=el('subject').value.trim(); if(s&&!subjects.includes(s)){ const next=[...subjects,s]; if(save('subjects',next))subjects=next; } show('subjects'); }
 
-async function importText(input){
-if(busy||!input.files[0])return;
-const field=el('content');
-try{
-const text=await input.files[0].text();
-if(field.isConnected)field.value=text;
-}catch{
-alert('Impossible de lire ce fichier.');
-}
-}
+async function importText(input){ if(busy||!input.files[0])return; const field=el('content'); try{ const text=await input.files[0].text(); if(field.isConnected)field.value=text; }catch{ alert('Impossible de lire ce fichier.'); } }
 
-function readPhoto(file){
-return new Promise((resolve,reject)=>{
-const url=URL.createObjectURL(file);
-const img=new Image();
-img.onload=()=>{
-try{
-const scale=Math.min(1,2400/Math.max(img.width,img.height));
-const canvas=document.createElement('canvas');
-canvas.width=Math.max(1,Math.round(img.width*scale));
-canvas.height=Math.max(1,Math.round(img.height*scale));
-const ctx=canvas.getContext('2d');
-ctx.fillStyle='white';
-ctx.fillRect(0,0,canvas.width,canvas.height);
-ctx.drawImage(img,0,0,canvas.width,canvas.height);
-resolve(canvas.toDataURL('image/jpeg',0.92));
-}catch(e){reject(e)}
-finally{URL.revokeObjectURL(url)}
-};
-img.onerror=()=>{
-URL.revokeObjectURL(url);
-reject(new Error('Image illisible'));
-};
-img.src=url;
-});
-}
-
-function improvePhoto(src){
-return new Promise((resolve,reject)=>{
-const img=new Image();
-img.onload=()=>{
-try{
-const canvas=document.createElement('canvas');
-canvas.width=img.width;
-canvas.height=img.height;
-const ctx=canvas.getContext('2d');
-ctx.drawImage(img,0,0);
-const data=ctx.getImageData(0,0,canvas.width,canvas.height);
-const p=data.data;
-const hist=new Array(256).fill(0);
-for(let i=0;i<p.length;i+=4){
-const gray=Math.round(
-p[i]*0.299+p[i+1]*0.587+p[i+2]*0.114
-);
-p[i]=p[i+1]=p[i+2]=gray;
-hist[gray]++;
-}
-const count=p.length/4;
-let low=0,high=255,sum=0;
-while(low<255&&sum+hist[low]<count*0.02){
-sum+=hist[low++];
-}
-sum=0;
-while(high>0&&sum+hist[high]<count*0.02){
-sum+=hist[high--];
-}
-const range=high-low;
-if(range>25){
-for(let i=0;i<p.length;i+=4){
-const gray=Math.max(0,Math.min(255,
-Math.round((p[i]-low)*255/range)));
-p[i]=p[i+1]=p[i+2]=gray;
-}
-}
-ctx.putImageData(data,0,0);
-resolve(canvas.toDataURL('image/png'));
-}catch(e){reject(e)}
-};
-img.onerror=reject;
-img.src=src;
-});
-}
+function readPhoto(file){ return new Promise((resolve,reject)=>{ const url=URL.createObjectURL(file); const img=new Image(); img.onload=()=>{ try{ const scale=Math.min(1,2400/Math.max(img.width,img.height)); const canvas=document.createElement('canvas'); canvas.width=Math.max(1,Math.round(img.width*scale)); canvas.height=Math.max(1,Math.round(img.height*scale)); const ctx=canvas.getContext('2d'); ctx.fillStyle='white'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.drawImage(img,0,0,canvas.width,canvas.height); resolve(canvas.toDataURL('image/jpeg',0.92)); }catch(e){reject(e)} finally{URL.revokeObjectURL(url)} }; img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('Image illisible')); }; img.src=url; }); }
 
 async function addPhotos(input){
-if(busy)return;
-busy=true;
-try{
-for(const file of Array.from(input.files)){
-photos.push(await readPhoto(file));
+  if(busy)return;
+  busy=true;
+  try{
+    for(const file of Array.from(input.files)){
+      photos.push(await readPhoto(file));
+      photoEdits.push(blankEdit());
+    }
+  }catch{alert('Impossible de lire une des photos.');}
+  finally{renderPhotos();busy=false;input.value='';}
 }
-}catch{
-alert('Impossible de lire une des photos.');
-}finally{
-renderPhotos();
-busy=false;
-input.value='';
+function blankEdit(){
+  return {top:0,bottom:0,left:0,right:0,rotation:0,mirror:false};
 }
+function normalizedEdit(value){
+  const n=blankEdit();
+  if(!value||typeof value!=='object')return n;
+  for(const side of ['top','bottom','left','right']){
+    n[side]=Math.max(0,Math.min(45,Number(value[side])||0));
+  }
+  n.rotation=((Math.round((Number(value.rotation)||0)/90)*90%360)+360)%360;
+  n.mirror=!!value.mirror;
+  return n;
 }
-
+function hasEdit(e){
+  return e.top||e.bottom||e.left||e.right||e.rotation||e.mirror;
+}
+function loadImage(src){
+  return new Promise((resolve,reject)=>{
+    const image=new Image();
+    image.onload=()=>resolve(image);
+    image.onerror=()=>reject(new Error('Image illisible'));
+    image.src=src;
+  });
+}
+function orientedCanvas(img,edit,maxSide=2400){
+  const canvas=document.createElement('canvas');
+  const ratio=Math.min(1,maxSide/Math.max(img.width,img.height));
+  const w=Math.max(1,Math.round(img.width*ratio)),h=Math.max(1,Math.round(img.height*ratio));
+  canvas.width=edit.rotation%180?h:w;
+  canvas.height=edit.rotation%180?w:h;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.translate(canvas.width/2,canvas.height/2);
+  if(edit.mirror)ctx.scale(-1,1);
+  ctx.rotate(edit.rotation*Math.PI/180);
+  ctx.drawImage(img,-w/2,-h/2,w,h);
+  return canvas;
+}
+function cropRect(canvas,e){
+  const x=Math.floor(canvas.width*e.left/100),y=Math.floor(canvas.height*e.top/100);
+  return {x,y,w:Math.max(1,canvas.width-x-Math.floor(canvas.width*e.right/100)),
+    h:Math.max(1,canvas.height-y-Math.floor(canvas.height*e.bottom/100))};
+}
+async function photoCanvas(src,edit){
+  const oriented=orientedCanvas(await loadImage(src),edit);
+  const r=cropRect(oriented,edit);
+  const canvas=document.createElement('canvas');
+  canvas.width=r.w;canvas.height=r.h;
+  canvas.getContext('2d').drawImage(oriented,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
+  oriented.width=oriented.height=1;
+  return canvas;
+}
+function enhanceCanvas(canvas){
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const w=canvas.width,h=canvas.height;
+  const pixels=ctx.getImageData(0,0,w,h),p=pixels.data;
+  const gray=new Uint8ClampedArray(w*h),hist=new Uint32Array(256);
+  for(let i=0,j=0;i<p.length;i+=4,j++){
+    const v=Math.round(p[i]*0.299+p[i+1]*0.587+p[i+2]*0.114);
+    gray[j]=v;hist[v]++;
+  }
+  const cutoff=gray.length*0.015;
+  let lo=0,hi=255,sum=0;
+  while(lo<255&&sum+hist[lo]<cutoff)sum+=hist[lo++];
+  sum=0;
+  while(hi>0&&sum+hist[hi]<cutoff)sum+=hist[hi--];
+  if(hi-lo>25){
+    for(let i=0;i<gray.length;i++)gray[i]=Math.max(0,Math.min(255,(gray[i]-lo)*255/(hi-lo)));
+  }
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      const i=y*w+x,center=gray[i];
+      let v=center;
+      if(x>0&&x<w-1&&y>0&&y<h-1){
+        const avg=(gray[i-1]+gray[i+1]+gray[i-w]+gray[i+w])/4;
+        v=center+0.45*(center-avg);
+      }
+      p[i*4]=p[i*4+1]=p[i*4+2]=Math.max(0,Math.min(255,v));
+    }
+  }
+  ctx.putImageData(pixels,0,0);
+  return canvas;
+}
+let cropIndex=-1,cropDraft=null,cropImage=null,cropToken=0;
+function closeCrop(){
+  cropToken++;cropIndex=-1;cropDraft=null;cropImage=null;
+  const d=el('cropDialog');
+  if(d&&d.open)d.close();
+}
+async function openCrop(i){
+  if(busy)return;
+  const token=++cropToken;
+  try{
+    const img=await loadImage(photos[i]);
+    if(token!==cropToken||!el('cropDialog'))return;
+    cropIndex=i;cropImage=img;cropDraft=normalizedEdit(photoEdits[i]);
+    el('cropDialog').showModal();refreshCrop();
+  }catch{alert('Impossible d’ouvrir cette photo.');}
+}
+function refreshCrop(){
+  if(!cropDraft||!cropImage)return;
+  const canvas=el('cropCanvas'),source=orientedCanvas(cropImage,cropDraft,650);
+  canvas.width=source.width;canvas.height=source.height;
+  const ctx=canvas.getContext('2d'),r=cropRect(canvas,cropDraft);
+  ctx.drawImage(source,0,0);
+  ctx.fillStyle='rgba(15,23,42,.58)';
+  ctx.fillRect(0,0,canvas.width,r.y);
+  ctx.fillRect(0,r.y+r.h,canvas.width,canvas.height-r.y-r.h);
+  ctx.fillRect(0,r.y,r.x,r.h);
+  ctx.fillRect(r.x+r.w,r.y,canvas.width-r.x-r.w,r.h);
+  ctx.strokeStyle='#29d3ff';ctx.lineWidth=3;
+  ctx.strokeRect(r.x+1,r.y+1,Math.max(1,r.w-2),Math.max(1,r.h-2));
+  for(const side of ['top','bottom','left','right']){
+    el('crop-'+side).value=cropDraft[side];
+    el('crop-val-'+side).textContent=cropDraft[side]+' %';
+  }
+  el('mirrorCrop').textContent=cropDraft.mirror?'Annuler le miroir':'Retourner en miroir';
+}
+function changeCrop(side,value){cropDraft[side]=Number(value);refreshCrop();}
+function rotateCrop(direction){
+  cropDraft.rotation=(cropDraft.rotation+direction+360)%360;
+  for(const side of ['top','bottom','left','right'])cropDraft[side]=0;
+  refreshCrop();
+}
+function applyCrop(){
+  if(cropIndex<0||!cropDraft)return;
+  photoEdits[cropIndex]=normalizedEdit(cropDraft);
+  closeCrop();renderPhotos();
+}
+function resetCrop(){cropDraft=blankEdit();refreshCrop();}
 function renderPhotos(){
-el('preview').replaceChildren();
-photos.forEach((src,i)=>{
-const img=document.createElement('img');
-img.src=src;
-img.alt='Photo de cours';
-el('preview').append(img);
-const b=document.createElement('button');
-b.textContent='❌ Retirer la photo';
-b.onclick=()=>{
-if(busy)return;
-photos.splice(i,1);
-renderPhotos();
-};
-el('preview').append(b);
-});
+  el('preview').replaceChildren();
+  photos.forEach((src,i)=>{
+    const wrap=document.createElement('div');wrap.className='photo-card';
+    const img=document.createElement('img');img.src=src;img.alt='Photo de cours '+(i+1);
+    wrap.append(img);
+    const info=document.createElement('small');
+    info.textContent=hasEdit(normalizedEdit(photoEdits[i]))?'Recadrage enregistré pour l’analyse (original conservé).':'Photo '+(i+1);
+    wrap.append(info);
+    const row=document.createElement('div');row.className='photo-actions';
+    const crop=document.createElement('button');crop.className='soft';crop.textContent='✂ Recadrer / redresser';
+    crop.onclick=()=>openCrop(i);
+    const remove=document.createElement('button');remove.textContent='Retirer la photo';
+    remove.onclick=()=>{if(busy)return;cropToken++;photos.splice(i,1);photoEdits.splice(i,1);renderPhotos();};
+    row.append(crop,remove);wrap.append(row);el('preview').append(wrap);
+  });
 }
-
+function cleanOCR(raw,removeNoise){
+  const text=String(raw||'').normalize('NFC')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B\uFEFF]/g,'')
+    .replace(/\r\n?/g,'\n').replace(/\u00AD/g,'')
+    .split('\n').map(line=>line.trimEnd().replace(/\t+/g,' '));
+  // Ne jamais réécrire les mots ni les nombres, ni supprimer les formules.
+  const lines=removeNoise?text.filter(line=>!/^\s*[|¦~]{3,}\s*$/.test(line)):text;
+  return lines.join('\n').replace(/\n{4,}/g,'\n\n\n').trim();
+}
+function confidence(data){
+  return Number.isFinite(data.confidence)?Math.max(0,Math.min(100,data.confidence)):null;
+}
+function candidate(data,method){
+  return {raw:String(data.text||''),confidence:confidence(data),method};
+}
+function chooseCandidate(first,second){
+  if(!second)return first;
+  const useful=x=>(x.raw.match(/[\p{L}\p{N}]/gu)||[]).length;
+  const a=useful(first),b=useful(second);
+  if(!a)return second;
+  if(!b)return first;
+  if(a<0.6*b)return second;
+  if(b<0.6*a)return first;
+  return (second.confidence??0)>(first.confidence??0)?second:first;
+}
+function reportOCR(entries,partial=false){
+  const report=el('ocrReport');report.replaceChildren();
+  report.hidden=false;
+  const scores=entries.map(e=>e.confidence).filter(v=>v!==null);
+  const weak=entries.some(e=>e.confidence===null||e.confidence<70||!e.raw.trim());
+  report.className=weak||partial?'report warning':'report';
+  const strong=document.createElement('strong');
+  strong.textContent=partial?'Analyse partielle':weak?'⚠️ Vérification nécessaire':'Analyse terminée — relis ton cours';
+  report.append(strong);
+  const summary=document.createElement('p');
+  summary.textContent='Scores indicatifs du moteur, pas des pourcentages de mots exacts. Vérifie surtout les chiffres, les formules et les noms.';
+  report.append(summary);
+  entries.forEach((e,i)=>{
+    const line=document.createElement('div');
+    line.textContent='Photo '+(i+1)+' : '+(e.confidence===null?'fiabilité inconnue':Math.round(e.confidence)+'/100')+' · '+e.method+(e.raw.trim()?'':' · Aucun texte détecté');
+    report.append(line);
+  });
+  const raw=entries.map(e=>e.raw.trim()).filter(Boolean).join('\n\n');
+  if(raw){
+    const details=document.createElement('details'),label=document.createElement('summary');
+    label.textContent='Voir le texte brut (avant nettoyage)';
+    const pre=document.createElement('pre');pre.textContent=raw;
+    const use=document.createElement('button');use.textContent='Utiliser le texte brut';
+    use.onclick=()=>{if(!busy&&confirm('Remplacer le texte actuel par le résultat brut ?'))el('content').value=raw;};
+    details.append(label,pre,use);report.append(details);
+  }
+  return weak;
+}
 async function recognize(){
-if(busy)return;
-if(!photos.length){
-alert('Ajoute une photo de ton cours.');
-return;
-}
-if(typeof Tesseract==='undefined'){
-alert('Vérifie ta connexion Internet.');
-return;
-}
-busy=true;
-let worker;
-let extracted=[];
-let index=0;
-const mode=el('ocrMode').value;
-try{
-el('status').textContent='Préparation de la reconnaissance…';
-el('progressbar').value=0;
-worker=await Tesseract.createWorker('fra+eng',1,{
-logger:m=>{
-if(m.status==='recognizing text'){
-el('progressbar').value=Math.round(
-(index+m.progress)/photos.length*100
-);
-}
-}
-});
-for(index=0;index<photos.length;index++){
-el('status').textContent=
-'Analyse de la photo '+(index+1)+' sur '+photos.length;
-const source=mode==='enhanced'?
-await improvePhoto(photos[index]):photos[index];
-const r=await worker.recognize(source);
-let text=r.data.text
-.replace(/(\p{L})-\s*\n\s*(\p{L})/gu,'$1$2')
-.trim();
-if(text)extracted.push(text);
-}
-if(extracted.length){
-const previous=el('content').value.trim();
-if(!previous||confirm('Remplacer le texte actuel par le texte extrait ?')){
-el('content').value=extracted.join('\n\n');
-}else{
-el('content').value=previous+'\n\n'+extracted.join('\n\n');
-}
-el('status').textContent=
-'✅ Terminé ! Relis et corrige les erreurs éventuelles.';
-}else{
-el('status').textContent=
-'Aucun texte détecté. Essaie une photo plus nette.';
-}
-el('progressbar').value=100;
-}catch(e){
-if(extracted.length){
-el('content').value=[
-el('content').value.trim(),...extracted
-].filter(Boolean).join('\n\n');
-}
-el('status').textContent=
-'Analyse interrompue. Vérifie ta connexion et réessaie.';
-}finally{
-if(worker){
-try{await worker.terminate()}catch{}
-}
-busy=false;
-}
+  if(busy)return;
+  if(!photos.length){alert('Ajoute une photo de ton cours.');return;}
+  if(typeof Tesseract==='undefined'){alert('Vérifie ta connexion Internet.');return;}
+  busy=true;
+  const mode=el('ocrMode').value,language=el('ocrLanguage').value,layout=el('ocrLayout').value;
+  const clean=el('ocrClean').checked,entries=[];
+  let worker,step=0,completed=false;
+  const passes=mode==='auto'?2:1,total=photos.length*passes;
+  const btn=el('ocrButton'),bar=el('progressbar');
+  btn.disabled=true;el('ocrReport').hidden=true;bar.value=0;
+  try{
+    el('status').textContent='Chargement du moteur de reconnaissance…';
+    worker=await Tesseract.createWorker(language,1,{
+      logger:m=>{if(m.status==='recognizing text')bar.value=Math.min(99,Math.round((step+m.progress)/total*100));}
+    });
+    await worker.setParameters({tessedit_pageseg_mode:layout,preserve_interword_spaces:'0'});
+    for(let i=0;i<photos.length;i++){
+      const base=await photoCanvas(photos[i],normalizedEdit(photoEdits[i]));
+      let original=null,enhanced=null;
+      try{
+        if(mode==='auto'||mode==='original'){
+          el('status').textContent='Photo '+(i+1)+' sur '+photos.length+' : analyse originale';
+          original=candidate((await worker.recognize(base)).data,'Photo originale');step++;
+        }
+        if(mode==='auto'||mode==='enhanced'){
+          el('status').textContent='Photo '+(i+1)+' sur '+photos.length+' : analyse améliorée';
+          try{
+            enhanceCanvas(base);
+            enhanced=candidate((await worker.recognize(base)).data,'Contraste et netteté');
+            step++;
+          }catch(err){
+            if(!original)throw err;
+            step++;
+          }
+        }
+        entries.push(original?chooseCandidate(original,enhanced):enhanced);
+      }finally{base.width=base.height=1;}
+    }
+    completed=true;
+  }catch(e){
+    console.error('OCR:',e);
+  }finally{
+    if(worker){try{await worker.terminate();}catch{}}
+    busy=false;btn.disabled=false;
+  }
+  if(entries.length){
+    const text=entries.map(e=>cleanOCR(e.raw,clean)).filter(Boolean).join('\n\n');
+    if(text){
+      const previous=el('content').value.trim();
+      if(!previous||confirm('Remplacer le texte actuel par le texte extrait ?'))el('content').value=text;
+      else el('content').value=previous+'\n\n'+text;
+    }
+    const weak=reportOCR(entries,!completed);
+    el('status').textContent=!completed?'Analyse interrompue : résultat partiel conservé.':!text?'Aucun texte détecté. Essaie une photo plus nette.':weak?'Relis attentivement le résultat avant de créer un quiz.':'Terminé ! Relis le texte avant de l’enregistrer.';
+  }else{
+    el('status').textContent='Analyse interrompue. Vérifie la connexion et réessaie avec une seule photo.';
+  }
+  if(completed)bar.value=100;
 }
 
-function addLesson(){
-if(busy)return;
-const title=el('title').value.trim();
-const content=el('content').value.trim();
-if(!title||(!content&&!photos.length)){
-alert('Ajoute un titre et du texte ou une photo.');
-return;
-}
-const lesson={
-subject:el('subject').value,
-title,
-content,
-photos:[...photos]
-};
-const next=[...lessons];
-if(editing>=0){
-next[editing]=lesson;
-}else{
-next.push(lesson);
-}
-if(save('lessons',next)){
-lessons=next;
-show('lessons');
-}
-}
+function addLesson(){ if(busy)return; const title=el('title').value.trim(); const content=el('content').value.trim(); if(!title||(!content&&!photos.length)){ alert('Ajoute un titre et du texte ou une photo.'); return; } const lesson={ ...(editing>=0?lessons[editing]:{}), subject:el('subject').value, title, content, photos:[...photos], photoEdits:photos.map((_,i)=>normalizedEdit(photoEdits[i])) }; const next=[...lessons]; if(editing>=0){ next[editing]=lesson; }else{ next.push(lesson); } if(save('lessons',next)){ lessons=next; show('lessons'); } }
 
-function editLesson(i){
-if(busy)return;
-const l=lessons[i];
-editing=i;
-el('subject').value=l.subject;
-el('title').value=l.title;
-el('content').value=l.content||'';
-photos=Array.isArray(l.photos)?[...l.photos]:[];
-renderPhotos();
-el('saveButton').textContent='Enregistrer les modifications';
-el('title').scrollIntoView({behavior:'smooth'});
-}
+function editLesson(i){ if(busy)return; const l=lessons[i]; editing=i; el('subject').value=l.subject; el('title').value=l.title; el('content').value=l.content||''; photos=Array.isArray(l.photos)?[...l.photos]:[]; photoEdits=photos.map((_,j)=>normalizedEdit(l.photoEdits?.[j])); setOCRLanguage(); renderPhotos(); el('saveButton').textContent='Enregistrer les modifications'; el('title').scrollIntoView({behavior:'smooth'}); }
 
-function renderLessons(){
-const box=el('items');
-box.replaceChildren();
-if(!lessons.length){
-box.textContent='Aucune leçon enregistrée.';
-}
-lessons.forEach((l,i)=>{
-const d=document.createElement('div');
-d.className='item';
-const h=document.createElement('h3');
-h.textContent=l.subject+' — '+l.title;
-d.append(h);
-const p=document.createElement('p');
-p.textContent=l.content||'';
-d.append(p);
-(Array.isArray(l.photos)?l.photos:[]).forEach(src=>{
-const img=document.createElement('img');
-img.src=src;
-d.append(img);
-});
-const edit=document.createElement('button');
-edit.textContent='✏️ Modifier';
-edit.onclick=()=>editLesson(i);
-d.append(edit);
-const practice=document.createElement('button');
-practice.textContent='🎯 Réviser';
-practice.onclick=()=>{
-if(busy)return;
-if(!(l.content||'').trim()){
-alert('Extrais ou ajoute du texte avant de créer un quiz.');
-return;
-}
-show('practice');
-el('quizLesson').value=String(i);
-};
-d.append(practice);
-const del=document.createElement('button');
-del.textContent='🗑️ Supprimer';
-del.onclick=()=>{
-if(busy)return;
-if(confirm('Supprimer cette leçon ?')){
-const next=lessons.filter((_,j)=>j!==i);
-if(save('lessons',next)){
-lessons=next;
-show('lessons');
-}
-}
-};
-d.append(del);
-box.append(d);
-});
-}
+function renderLessons(){ const box=el('items'); box.replaceChildren(); if(!lessons.length){ box.textContent='Aucune leçon enregistrée.'; } lessons.forEach((l,i)=>{ const d=document.createElement('div'); d.className='item'; const h=document.createElement('h3'); h.textContent=l.subject+' — '+l.title; d.append(h); const p=document.createElement('p'); p.textContent=l.content||''; d.append(p); (Array.isArray(l.photos)?l.photos:[]).forEach(src=>{ const img=document.createElement('img'); img.src=src; d.append(img); }); const edit=document.createElement('button'); edit.textContent='✏️ Modifier'; edit.onclick=()=>editLesson(i); d.append(edit); const practice=document.createElement('button'); practice.textContent='🎯 Réviser'; practice.onclick=()=>{ if(busy)return; if(!(l.content||'').trim()){ alert('Extrais ou ajoute du texte avant de créer un quiz.'); return; } show('practice'); el('quizLesson').value=String(i); }; d.append(practice); const del=document.createElement('button'); del.textContent='🗑️ Supprimer'; del.onclick=()=>{ if(busy)return; if(confirm('Supprimer cette leçon ?')){ const next=lessons.filter((_,j)=>j!==i); if(save('lessons',next)){ lessons=next; show('lessons'); } } }; d.append(del); box.append(d); }); }
 
-function shuffle(array){
-const a=[...array];
-for(let i=a.length-1;i>0;i--){
-const j=Math.floor(Math.random()*(i+1));
-[a[i],a[j]]=[a[j],a[i]];
-}
-return a;
-}
+function shuffle(array){ const a=[...array]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 
-const stop=new Set(
-'comme cette celui celles ceux ainsi alors après avant encore aussi autre autres leurs notre votre toutes toute tous pour dans avec sans entre depuis pendant selon parce quand donc mais plus moins très même être avoir faire fait sont était étaient sera seront peut peuvent doit doivent elle elles nous vous leur lequel laquelle lesquels lesquelles quelque quelques chaque aucun aucune seulement vraiment beaucoup toujours jamais the this that these those which where when from with have been were will would could should about there their'.split(' ')
-);
+const stop=new Set( 'comme cette celui celles ceux ainsi alors après avant encore aussi autre autres leurs notre votre toutes toute tous pour dans avec sans entre depuis pendant selon parce quand donc mais plus moins très même être avoir faire fait sont était étaient sera seront peut peuvent doit doivent elle elles nous vous leur lequel laquelle lesquels lesquelles quelque quelques chaque aucun aucune seulement vraiment beaucoup toujours jamais the this that these those which where when from with have been were will would could should about there their'.split(' ') );
 
-function normalize(word){
-return word.toLocaleLowerCase('fr');
-}
+function normalize(word){ return word.toLocaleLowerCase('fr'); }
 
-function words(text){
-return text.match(/\p{L}{4,}/gu)||[];
-}
+function words(text){ return text.match(/\p{L}{4,}/gu)||[]; }
 
-function useful(word){
-return word.length>=5&&!stop.has(normalize(word));
-}
+function useful(word){ return word.length>=5&&!stop.has(normalize(word)); }
 
-function makeQuiz(text,count){
-const clean=text.replace(/\s+/g,' ').trim();
-const sentences=clean
-.split(/(?<=[.!?;])\s+/)
-.filter(s=>s.length>=30&&s.length<=450);
-const allWords=[...new Set(words(clean)
-.filter(useful).map(normalize))];
-const questions=[];
-const used=new Set();
+function makeQuiz(text,count){ const clean=text.replace(/\s+/g,' ').trim(); const sentences=clean .split(/(?<=[.!?;])\s+/) .filter(s=>s.length>=30&&s.length<=450); const allWords=[...new Set(words(clean) .filter(useful).map(normalize))]; const questions=[]; const used=new Set();  for(const sentence of shuffle(sentences)){ if(questions.length>=count)break; const candidates=shuffle(words(sentence) .filter(useful)); const answer=candidates.find(w=>!used.has(normalize(w))); if(!answer)continue;  const wrong=shuffle(allWords.filter(w=> w!==normalize(answer)&& !normalize(sentence).includes(w) )).slice(0,3);  if(wrong.length<3)continue;  const pattern=new RegExp(answer,'giu'); const prompt=sentence.replace(pattern,'________');  questions.push({ prompt, answer:normalize(answer), options:shuffle([normalize(answer),...wrong]), original:sentence });  used.add(normalize(answer)); } return questions; }
 
-for(const sentence of shuffle(sentences)){
-if(questions.length>=count)break;
-const candidates=shuffle(words(sentence)
-.filter(useful));
-const answer=candidates.find(w=>!used.has(normalize(w)));
-if(!answer)continue;
+function startQuiz(){ const selected=el('quizLesson').value; if(selected===''){ alert('Ajoute d’abord une leçon contenant du texte.'); return; } const lesson=lessons[Number(selected)]; if(!lesson){ alert('Leçon introuvable.'); return; } const count=Number(el('quizCount').value); quiz=makeQuiz(lesson.content||'',count); if(!quiz.length){ alert('Ton cours est trop court ou ne contient pas assez de phrases pour créer un quiz. Ajoute davantage de texte.'); return; } quizTitle=lesson.title; questionIndex=0; score=0; renderQuestion(); }
 
-const wrong=shuffle(allWords.filter(w=>
-w!==normalize(answer)&&
-!normalize(sentence).includes(w)
-)).slice(0,3);
-
-if(wrong.length<3)continue;
-
-const escaped=answer.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-const pattern=new RegExp(escaped,'giu');
-const prompt=sentence.replace(pattern,'________');
-
-questions.push({
-prompt,
-answer:normalize(answer),
-options:shuffle([normalize(answer),...wrong]),
-original:sentence
-});
-
-used.add(normalize(answer));
-}
-return questions;
-}
-
-function startQuiz(){
-const selected=el('quizLesson').value;
-if(selected===''){
-alert('Ajoute d’abord une leçon contenant du texte.');
-return;
-}
-const lesson=lessons[Number(selected)];
-if(!lesson){
-alert('Leçon introuvable.');
-return;
-}
-const count=Number(el('quizCount').value);
-quiz=makeQuiz(lesson.content||'',count);
-if(!quiz.length){
-alert('Ton cours est trop court ou ne contient pas assez de phrases pour créer un quiz. Ajoute davantage de texte.');
-return;
-}
-quizTitle=lesson.title;
-questionIndex=0;
-score=0;
-renderQuestion();
-}
-
-function renderQuestion(){
-answered=false;
-const q=quiz[questionIndex];
-page.innerHTML=`
-<h2>Quiz 🎯</h2>
+function renderQuestion(){ answered=false; const q=quiz[questionIndex]; page.innerHTML=` <h2>Quiz 🎯</h2>
 <p id="quizTitle"></p>
 <p>Question ${questionIndex+1} sur ${quiz.length}</p>
 <progress value="${questionIndex}" max="${quiz.length}"></progress>
@@ -643,121 +463,33 @@ page.innerHTML=`
 <div class="item" id="question"></div>
 <div id="options"></div>
 <div id="feedback"></div>
-<button class="action" id="next" hidden onclick="nextQuestion()">
-Question suivante ➜
-</button>`;
-el('quizTitle').textContent=quizTitle;
-el('question').textContent=q.prompt;
+<button class="action" id="next" hidden onclick="nextQuestion()"> Question suivante ➜ </button>`; el('quizTitle').textContent=quizTitle; el('question').textContent=q.prompt;  q.options.forEach(option=>{ const b=document.createElement('button'); b.className='quizOption'; b.textContent=option; b.onclick=()=>checkAnswer(option); el('options').append(b); }); }
 
-q.options.forEach(option=>{
-const b=document.createElement('button');
-b.className='quizOption';
-b.textContent=option;
-b.onclick=()=>checkAnswer(option);
-el('options').append(b);
-});
-}
+function checkAnswer(option){ if(answered)return; answered=true; const q=quiz[questionIndex]; const correct=option===q.answer; if(correct)score++; el('feedback').className=correct?'good':'bad'; el('feedback').textContent= (correct?'Bravo ! Bonne réponse. 🎉': 'La bonne réponse était : '+q.answer+'.')+ '\n\n'+q.original; el('feedback').style.whiteSpace='pre-wrap'; el('options').querySelectorAll('button') .forEach(b=>{ b.disabled=true; if(b.textContent===q.answer){ b.style.background='#dcfce7'; b.style.color='#166534'; } }); el('next').hidden=false; if(questionIndex===quiz.length-1){ el('next').textContent='Voir mon résultat'; } }
 
-function checkAnswer(option){
-if(answered)return;
-answered=true;
-const q=quiz[questionIndex];
-const correct=option===q.answer;
-if(correct)score++;
-el('feedback').className=correct?'good':'bad';
-el('feedback').textContent=
-(correct?'Bravo ! Bonne réponse. 🎉':
-'La bonne réponse était : '+q.answer+'.')+
-'\n\n'+q.original;
-el('feedback').style.whiteSpace='pre-wrap';
-el('options').querySelectorAll('button')
-.forEach(b=>{
-b.disabled=true;
-if(b.textContent===q.answer){
-b.style.background='#dcfce7';
-b.style.color='#166534';
-}
-});
-el('next').hidden=false;
-if(questionIndex===quiz.length-1){
-el('next').textContent='Voir mon résultat';
-}
-}
+function nextQuestion(){ if(!answered)return; questionIndex++; if(questionIndex<quiz.length){ renderQuestion(); }else{ finishQuiz(); } }
 
-function nextQuestion(){
-if(!answered)return;
-questionIndex++;
-if(questionIndex<quiz.length){
-renderQuestion();
-}else{
-finishQuiz();
-}
-}
-
-function finishQuiz(){
-const percent=Math.round(score/quiz.length*100);
-const result={
-title:quizTitle,
-score,
-total:quiz.length,
-date:new Date().toLocaleDateString('fr-FR')
-};
-const next=[...results,result];
-const saved=save('results',next);
-if(saved)results=next;
-page.innerHTML=`
-<h2>Quiz terminé ! ⭐</h2>
-<div class="score">${score}/${quiz.length}</div>
+function finishQuiz(){ const percent=Math.round(score/quiz.length*100); const result={ title:quizTitle, score, total:quiz.length, date:new Date().toLocaleDateString('fr-FR') }; const next=[...results,result]; const saved=save('results',next); if(saved)results=next; page.innerHTML=` <h2>Quiz terminé ! ⭐</h2>
+<div class="score">${(20*score/quiz.length).toFixed(1)}/20</div><p style="text-align:center">${score} bonne(s) réponse(s) sur ${quiz.length}</p>
 <p style="text-align:center">${percent} % de réussite</p>
-<p style="text-align:center">${
-percent===100?'Excellent travail ! 🎉':
-percent>=70?'Bravo, continue comme ça ! 💙':
-'Continue à t’entraîner, tu progresses ! 💪'
-}</p>
+<p style="text-align:center">${ percent===100?'Excellent travail ! 🎉': percent>=70?'Bravo, continue comme ça ! 💙': 'Continue à t’entraîner, tu progresses ! 💪' }</p>
 <p>${saved?'Résultat enregistré.':'Résultat non enregistré.'}</p>
 <button class="action" onclick="retryQuiz()">🔄 Recommencer</button>
 <button class="action" onclick="show('practice')">Autre quiz</button>
-<button onclick="show('progress')">📊 Ma progression</button>`;
-}
+<button onclick="show('progress')">📊 Ma progression</button>`; }
 
-function retryQuiz(){
-quiz=shuffle(quiz).map(q=>({
-...q,options:shuffle(q.options)
-}));
-score=0;
-questionIndex=0;
-renderQuestion();
-}
+function retryQuiz(){ quiz=shuffle(quiz).map(q=>({ ...q,options:shuffle(q.options) })); score=0; questionIndex=0; renderQuestion(); }
 
-function addExam(){
-const title=el('exam').value.trim();
-const date=el('date').value;
-if(!title||!date){
-alert('Indique le contrôle et sa date.');
-return;
-}
-const next=[...exams,{title,date}];
-if(save('exams',next)){
-exams=next;
-show('planning');
-}
-}
+function addExam(){ const title=el('exam').value.trim(); const date=el('date').value; if(!title||!date){ alert('Indique le contrôle et sa date.'); return; } const next=[...exams,{title,date}]; if(save('exams',next)){ exams=next; show('planning'); } }
 
-function saveProfile(){
-const next=el('name').value.trim();
-if(save('name',next)){
-name=next;
-show('home');
-}
-}
+function saveProfile(){ const next=el('name').value.trim(); if(save('name',next)){ name=next; show('home'); } }
 
-function setColor(color){
-document.body.style.background=color;
-save('color',color);
+function exportBackup(){
+ const backup={format:'sislay-local-backup',version:6,subjects,lessons,exams,results,name,color:load('color','#eef2ff')};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='sislay-sauvegarde-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
-
-document.body.style.background=load('color','#eef2ff');
-show('home');
+function setColor(color){ document.body.style.background=color; save('color',color); }  document.body.style.background=load('color','#eef2ff'); show('home');
 </script>
-</body>
-</html>
+</body>   </html>
